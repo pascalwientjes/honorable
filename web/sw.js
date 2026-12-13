@@ -1,5 +1,5 @@
-// Service worker of a Twin Suns app (the life counter or the tournament manager): after the first visit the app
-// works without a connection. The build (scripts/write-service-worker.mjs) fills in APP, VERSION and APP_FILES.
+// Service worker of a Twin Suns app (the calendar at the root, the life counter or the tournament manager): after
+// the first visit the app works without a connection. The build (scripts/write-service-worker.mjs) fills in APP, VERSION and APP_FILES.
 const APP = '__APP__';
 const VERSION = '__VERSION__';
 const APP_FILES = __APP_FILES__;
@@ -9,6 +9,11 @@ const APP_CACHE = APP_CACHE_PREFIX + VERSION;
 // Card images and fonts, kept across versions.
 const ASSET_CACHE = APP + '-assets-v1';
 const ASSET_HOSTS = ['cdn.starwarsunlimited.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+// Paths with a worker of their own, or no offline copy at all. The calendar's scope is the whole site, so it must
+// leave these alone; an app never skips its own scope.
+const OTHER_PATHS = ['/api/', '/life-counter', '/manager'];
+// The calendar replaces the old site's worker, whose cache it clears.
+const REPLACED_CACHE_PREFIXES = APP === 'calendar' ? ['holotable-shell-'] : [];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,7 +28,8 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(
         keys
-          .filter((key) => key.startsWith(APP_CACHE_PREFIX) && key !== APP_CACHE)
+          .filter((key) => (key.startsWith(APP_CACHE_PREFIX) && key !== APP_CACHE)
+            || REPLACED_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix)))
           .map((key) => caches.delete(key)),
       ))
       .then(() => self.clients.claim()),
@@ -37,7 +43,9 @@ self.addEventListener('fetch', (event) => {
   }
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
-    if (url.pathname.startsWith(new URL(self.registration.scope).pathname)) {
+    const scope = new URL(self.registration.scope).pathname;
+    const isOtherApp = OTHER_PATHS.some((path) => url.pathname.startsWith(path) && !scope.startsWith(path));
+    if (url.pathname.startsWith(scope) && !isOtherApp) {
       event.respondWith(request.mode === 'navigate' ? pageFirstFromNetwork(request) : fromAppCache(request));
     }
     return;

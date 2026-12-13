@@ -1,7 +1,7 @@
 // Fills in an app's service worker: its name, the files to keep offline and a version that changes with them.
 // Usage: node scripts/write-service-worker.mjs <built app folder> <app name, as in its cache names>
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [dir, app] = process.argv.slice(2);
@@ -11,10 +11,21 @@ if (!dir || !/^[a-z-]+$/.test(app ?? '')) {
 }
 
 const workerPath = join(dir, 'sw.js');
-const files = readdirSync(dir, { withFileTypes: true })
-  .filter((entry) => entry.isFile() && entry.name !== 'sw.js' && !entry.name.startsWith('.'))
-  .map((entry) => entry.name)
-  .sort();
+
+// The app's files, with those in folders (such as icons/) as relative paths. A folder with a service worker of its
+// own is another app (the life counter and manager inside the calendar's folder) and is left out.
+function appFilesIn(folder, prefix = '') {
+  return readdirSync(join(dir, folder), { withFileTypes: true }).flatMap((entry) => {
+    const path = `${prefix}${entry.name}`;
+    if (entry.name.startsWith('.')) return [];
+    if (entry.isDirectory()) {
+      const inner = join(folder, entry.name);
+      return existsSync(join(dir, inner, 'sw.js')) ? [] : appFilesIn(inner, `${path}/`);
+    }
+    return entry.isFile() && path !== 'sw.js' ? [path] : [];
+  });
+}
+const files = appFilesIn('').sort();
 
 const hash = createHash('sha256');
 for (const file of files) {

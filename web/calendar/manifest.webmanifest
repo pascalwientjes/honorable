@@ -1,0 +1,16 @@
+{
+  "name": "SWU Arnhem",
+  "short_name": "SWU Arnhem",
+  "description": "Star Wars: Unlimited events in Arnhem, with the tournament manager and the life counter one tap away.",
+  "id": "./index.html",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07080a",
+  "theme_color": "#07080a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

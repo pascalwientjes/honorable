@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the site for Vercel into dist/: the existing JavaScript pages at the root and the Rust life counter in
-# dist/life-counter/. api/players.js is deployed by Vercel itself and is not part of dist/.
+# Builds the site for Vercel into dist/: the calendar (JavaScript) at the root, and the Rust apps in
+# dist/life-counter/ and dist/manager/. api/players.js is deployed by Vercel itself and is not part of dist/.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,10 +33,12 @@ fi
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
-# The JavaScript pages that are not rewritten yet. life-counter.html is left out: vercel.json redirects it.
-cp "$ROOT"/{index.html,manager.html,app.js,calendar-page.js,database-ui.js,pwa.js,styles.css,sw.js,manifest.webmanifest} "$OUT/"
+# The calendar, not rewritten yet. life-counter.html and manager.html are left out: vercel.json redirects them.
+cp "$ROOT"/{index.html,calendar-page.js,pwa.js,styles.css,sw.js,manifest.webmanifest} "$OUT/"
 cp -R "$ROOT/icons" "$OUT/icons"
 
 (cd "$ROOT/web" && trunk build --release --public-url /life-counter/ --dist "$OUT/life-counter")
-rm -f "$OUT/life-counter/.trunk-lock"
-node "$ROOT/scripts/write-service-worker.mjs" "$OUT/life-counter"
+(cd "$ROOT/web" && trunk build manager/index.html --release --public-url /manager/ --dist "$OUT/manager")
+rm -f "$OUT/life-counter/.trunk-lock" "$OUT/manager/.trunk-lock"
+node "$ROOT/scripts/write-service-worker.mjs" "$OUT/life-counter" life-counter
+node "$ROOT/scripts/write-service-worker.mjs" "$OUT/manager" manager

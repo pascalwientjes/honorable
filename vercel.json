@@ -5,11 +5,13 @@
   "outputDirectory": "dist",
   "redirects": [
     { "source": "/life-counter.html", "destination": "/life-counter/", "permanent": false },
-    { "source": "/life-counter", "destination": "/life-counter/", "permanent": false }
+    { "source": "/life-counter", "destination": "/life-counter/", "permanent": false },
+    { "source": "/manager.html", "destination": "/manager/", "permanent": false },
+    { "source": "/manager", "destination": "/manager/", "permanent": false }
   ],
   "headers": [
     {
-      "source": "/(sw\\.js|life-counter/sw\\.js)",
+      "source": "/(sw\\.js|life-counter/sw\\.js|manager/sw\\.js)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     }
   ]

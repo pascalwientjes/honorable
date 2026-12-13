@@ -24,6 +24,14 @@ impl Locale {
         }
     }
 
+    /// The text for this locale, for screens that keep their English and Dutch side by side.
+    pub fn pick(self, en: &'static str, nl: &'static str) -> &'static str {
+        match self {
+            Locale::En => en,
+            Locale::Nl => nl,
+        }
+    }
+
     /// The browser's preferred language, for a first visit.
     pub fn from_language_tag(tag: &str) -> Locale {
         match tag.to_ascii_lowercase().starts_with("nl") {

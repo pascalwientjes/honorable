@@ -1,12 +1,13 @@
-// Service worker of the Twin Suns life counter: after the first visit the app works without a connection.
-// The build (scripts/write-service-worker.mjs) fills in VERSION and APP_FILES.
+// Service worker of a Twin Suns app (the life counter or the tournament manager): after the first visit the app
+// works without a connection. The build (scripts/write-service-worker.mjs) fills in APP, VERSION and APP_FILES.
+const APP = '__APP__';
 const VERSION = '__VERSION__';
 const APP_FILES = __APP_FILES__;
 
-const APP_CACHE_PREFIX = 'life-counter-app-';
+const APP_CACHE_PREFIX = APP + '-app-';
 const APP_CACHE = APP_CACHE_PREFIX + VERSION;
 // Card images and fonts, kept across versions.
-const ASSET_CACHE = 'life-counter-assets-v1';
+const ASSET_CACHE = APP + '-assets-v1';
 const ASSET_HOSTS = ['cdn.starwarsunlimited.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (event) => {
@@ -63,7 +64,7 @@ async function pageFirstFromNetwork(request) {
 
 // Built files have a content hash in their name, so a cached copy is always the right one.
 async function fromAppCache(request) {
-  const cached = await caches.match(request);
+  const cached = await caches.match(request, { cacheName: APP_CACHE });
   return cached || fetch(request);
 }
 

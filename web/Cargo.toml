@@ -3,9 +3,18 @@ name = "twin-suns"
 version = "0.1.0"
 edition = "2024"
 
+# One app per binary, sharing the library: index.html builds the life counter, manager/index.html the manager.
+[[bin]]
+name = "life-counter"
+path = "src/bin/life_counter.rs"
+
+[[bin]]
+name = "manager"
+path = "src/bin/manager.rs"
+
 [dependencies]
 console_error_panic_hook = "0.1.7"
-gloo-net = { version = "0.8.0", default-features = false, features = ["http"] }
+gloo-net = { version = "0.8.0", default-features = false, features = ["http", "json"] }
 js-sys = "0.3.107"
 leptos = { version = "0.8.23", features = ["csr"] }
 serde = { version = "1.0.230", features = ["derive"] }

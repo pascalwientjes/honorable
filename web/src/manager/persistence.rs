@@ -5,12 +5,17 @@ use std::collections::HashMap;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use super::players_api::SavedPlayer;
 use super::tournament::{MAX_ROUNDS, MIN_ROUNDS, Round, Table, Tournament, max_points};
 use crate::i18n::Locale;
 
 const TOURNAMENT_KEY: &str = "twin_suns.manager.tournament.v1";
 const SETTINGS_KEY: &str = "twin_suns.manager.settings.v1";
-const SAVED_PLAYERS_KEY: &str = "twin_suns.manager.saved_players.v1";
+const SAVED_PLAYERS_KEY: &str = "twin_suns.manager.saved_players.v2";
+/// Names only, before play counts were kept.
+const SAVED_NAMES_KEY: &str = "twin_suns.manager.saved_players.v1";
+/// Tournaments whose players could not be reported yet, for lack of a connection.
+const PENDING_PLAYED_KEY: &str = "twin_suns.manager.pending_played.v1";
 
 /// Keys of the old manager. They are read, never removed: the old page may still be open somewhere.
 const LEGACY_SESSION_KEY: &str = "holotable-session-v1";
@@ -83,15 +88,35 @@ pub fn tournament_from_storage_event(
     serde_json::from_str(&new_value?).ok()
 }
 
-/// Names from the player database as last loaded, for offline use.
-pub fn load_saved_players() -> Vec<String> {
-    read(SAVED_PLAYERS_KEY)
-        .or_else(|| read(LEGACY_SAVED_PLAYERS_KEY))
-        .unwrap_or_default()
+/// The player database as last loaded, for offline use.
+pub fn load_saved_players() -> Vec<SavedPlayer> {
+    read(SAVED_PLAYERS_KEY).unwrap_or_else(|| {
+        read::<Vec<String>>(SAVED_NAMES_KEY)
+            .or_else(|| read(LEGACY_SAVED_PLAYERS_KEY))
+            .unwrap_or_default()
+            .into_iter()
+            .map(SavedPlayer::new)
+            .collect()
+    })
 }
 
-pub fn save_saved_players(names: &[String]) {
-    write(SAVED_PLAYERS_KEY, &names);
+pub fn save_saved_players(players: &[SavedPlayer]) {
+    write(SAVED_PLAYERS_KEY, &players);
+}
+
+/// The players of a tournament, and the day it started, waiting to be reported to the player database.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PendingPlayed {
+    pub day: String,
+    pub names: Vec<String>,
+}
+
+pub fn load_pending_played() -> Vec<PendingPlayed> {
+    read(PENDING_PLAYED_KEY).unwrap_or_default()
+}
+
+pub fn save_pending_played(pending: &[PendingPlayed]) {
+    write(PENDING_PLAYED_KEY, &pending);
 }
 
 #[derive(Deserialize)]
@@ -180,6 +205,7 @@ fn tournament_from_legacy(raw: &str) -> Option<Tournament> {
         players,
         rounds,
         prize_order: legacy.prize_order,
+        demo: false,
     })
 }
 

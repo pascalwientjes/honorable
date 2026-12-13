@@ -51,7 +51,7 @@ pub fn MenuSheet() -> impl IntoView {
                         </Show>
                     </div>
                     <ul class="saved-list">
-                        <For each=move || state.saved_players.get() key=|name| name.clone() let:name>
+                        <For each=move || state.saved_players.with(|saved| saved.iter().map(|p| p.name.clone()).collect::<Vec<_>>()) key=|name| name.clone() let:name>
                             <li class="saved-list__row">
                                 <span class="standings__name">{name.clone()}</span>
                                 <button

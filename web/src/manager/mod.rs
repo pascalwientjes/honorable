@@ -1,6 +1,7 @@
 //! The tournament manager: a step-by-step wizard (setup, each round, final results) with the standings of every
 //! player one tap away, made for running a game night from a phone.
 
+mod checkin;
 mod menu;
 mod persistence;
 mod players_api;
@@ -17,7 +18,7 @@ use std::time::Duration;
 
 use crate::i18n::Locale;
 use persistence::Settings;
-use players_api::ApiError;
+use players_api::{ApiError, SavedPlayer};
 use tournament::{AddPlayerError, Tournament};
 
 const TOAST_ON_SCREEN: Duration = Duration::from_millis(2800);
@@ -56,6 +57,8 @@ pub enum Sheet {
     None,
     Standings,
     Menu,
+    /// The check-in list, a sheet on a phone (beside the setup on a laptop it is always there).
+    CheckIn,
 }
 
 #[derive(Clone, Copy)]
@@ -64,7 +67,7 @@ pub struct Manager {
     pub settings: RwSignal<Settings>,
     /// A step the organiser went back to; `None` follows the tournament.
     pub viewing: RwSignal<Option<Step>>,
-    pub saved_players: RwSignal<Vec<String>>,
+    pub saved_players: RwSignal<Vec<SavedPlayer>>,
     pub saved_status: RwSignal<SavedStatus>,
     pub sheet: RwSignal<Sheet>,
     pub toast: RwSignal<Option<(u32, String)>>,
@@ -77,6 +80,17 @@ fn random_below(limit: usize) -> usize {
 
 fn new_session_id() -> String {
     format!("HT-{}", 1000 + random_below(9000))
+}
+
+/// Today on this device, `YYYY-MM-DD`: the day a tournament counts for, even when it runs past midnight.
+fn today() -> String {
+    let now = js_sys::Date::new_0();
+    format!(
+        "{:04}-{:02}-{:02}",
+        now.get_full_year(),
+        now.get_month() + 1,
+        now.get_date()
+    )
 }
 
 fn confirm(question: &str) -> bool {
@@ -137,6 +151,68 @@ impl Manager {
             .update(|t| started = t.start(&mut random_below));
         if started {
             self.viewing.set(None);
+            self.sheet.set(Sheet::None);
+            self.record_played();
+        }
+    }
+
+    /// Counts the tournament that just started for its players: on this device straight away, in the player
+    /// database as soon as there is a connection.
+    fn record_played(&self) {
+        if self.tournament.with_untracked(|t| t.demo) {
+            return;
+        }
+        let day = today();
+        let names = self.tournament.with_untracked(|t| t.players.clone());
+        self.saved_players
+            .update(|saved| players_api::apply_played(saved, &names, &day));
+        self.saved_players
+            .with_untracked(|saved| persistence::save_saved_players(saved));
+        let mut pending = persistence::load_pending_played();
+        pending.push(persistence::PendingPlayed { day, names });
+        persistence::save_pending_played(&pending);
+        self.send_pending_played();
+    }
+
+    /// Sends the tournaments waiting to be counted, oldest first; stops at the first that can't be sent.
+    pub fn send_pending_played(&self) {
+        let this = *self;
+        spawn_local(async move {
+            loop {
+                let Some(next) = persistence::load_pending_played().into_iter().next() else {
+                    return;
+                };
+                match players_api::record_played(&next.day, &next.names).await {
+                    Ok(()) => {
+                        this.saved_status.set(SavedStatus::Online);
+                        let mut pending = persistence::load_pending_played();
+                        if pending.first() == Some(&next) {
+                            pending.remove(0);
+                        }
+                        persistence::save_pending_played(&pending);
+                    }
+                    Err(ApiError::Offline) => {
+                        this.saved_status.set(SavedStatus::Offline);
+                        return;
+                    }
+                    Err(ApiError::Server(message)) => {
+                        leptos::logging::warn!(
+                            "Could not count the tournament of {}: {message:?}",
+                            next.day
+                        );
+                        return;
+                    }
+                }
+            }
+        });
+    }
+
+    /// Checks a player in, or out again.
+    pub fn toggle_player(&self, name: &str) {
+        if self.tournament.with_untracked(|t| t.has_player(name)) {
+            self.tournament.update(|t| t.remove_player(name));
+        } else {
+            self.add_saved_player(name);
         }
     }
 
@@ -239,17 +315,17 @@ impl Manager {
     }
 
     fn remember_saved_player(&self, name: &str) {
-        self.saved_players.update(|names| {
-            if !names
+        self.saved_players.update(|saved| {
+            if !saved
                 .iter()
-                .any(|n| n.to_lowercase() == name.to_lowercase())
+                .any(|p| p.name.to_lowercase() == name.to_lowercase())
             {
-                names.push(name.to_string());
-                names.sort_by_key(|n| n.to_lowercase());
+                saved.push(SavedPlayer::new(name.to_string()));
+                saved.sort_by_key(|p| p.name.to_lowercase());
             }
         });
         self.saved_players
-            .with_untracked(|names| persistence::save_saved_players(names));
+            .with_untracked(|saved| persistence::save_saved_players(saved));
     }
 
     pub fn delete_saved_player(&self, name: String) {
@@ -284,9 +360,9 @@ impl Manager {
                 }
             };
             this.saved_players
-                .update(|names| names.retain(|n| n != &name));
+                .update(|saved| saved.retain(|p| p.name != name));
             this.saved_players
-                .with_untracked(|names| persistence::save_saved_players(names));
+                .with_untracked(|saved| persistence::save_saved_players(saved));
             this.show_toast(message);
         });
     }
@@ -295,9 +371,13 @@ impl Manager {
         let this = *self;
         spawn_local(async move {
             match players_api::list().await {
-                Ok(names) => {
-                    persistence::save_saved_players(&names);
-                    this.saved_players.set(names);
+                Ok(mut players) => {
+                    // Tournaments not counted in the database yet still count here.
+                    for pending in persistence::load_pending_played() {
+                        players_api::apply_played(&mut players, &pending.names, &pending.day);
+                    }
+                    persistence::save_saved_players(&players);
+                    this.saved_players.set(players);
                     this.saved_status.set(SavedStatus::Online);
                 }
                 Err(_) => this.saved_status.set(SavedStatus::Offline),
@@ -309,6 +389,7 @@ impl Manager {
         self.tournament.update(|t| {
             if !t.has_started() {
                 t.players = DEMO_PLAYERS.iter().map(|name| name.to_string()).collect();
+                t.demo = true;
             }
         });
         self.sheet.set(Sheet::None);
@@ -316,8 +397,8 @@ impl Manager {
 
     pub fn new_tournament(&self, ask_first: bool) {
         let question = self.pick(
-            "Start a new tournament? Rounds and scores are cleared; the players stay.",
-            "Nieuw toernooi beginnen? Rondes en scores worden gewist; de spelers blijven.",
+            "Start a new tournament? Rounds, scores and check-ins are cleared.",
+            "Nieuw toernooi beginnen? Rondes, scores en aanmeldingen worden gewist.",
         );
         if ask_first && !confirm(question) {
             return;
@@ -370,6 +451,13 @@ pub fn ManagerPage() -> impl IntoView {
         }
     });
     state.load_saved_players();
+    state.send_pending_played();
+    // Back online: count the tournaments that started without a connection.
+    let online = window_event_listener(ev::online, move |_| {
+        state.send_pending_played();
+        state.load_saved_players();
+    });
+    on_cleanup(move || online.remove());
 
     let escape = window_event_listener(ev::keydown, move |event| {
         if event.key() == "Escape" && state.sheet.get_untracked() != Sheet::None {
@@ -619,8 +707,8 @@ fn PrimaryAction() -> impl IntoView {
                 state.pick("New tournament", "Nieuw toernooi").to_string(),
                 state
                     .pick(
-                        "Keeps the players, clears the scores",
-                        "Houdt de spelers, wist de scores",
+                        "Check players in again; scores are cleared",
+                        "Spelers opnieuw aanmelden; scores worden gewist",
                     )
                     .to_string(),
                 false,

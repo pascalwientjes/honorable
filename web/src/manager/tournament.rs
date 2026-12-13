@@ -151,6 +151,9 @@ pub struct Tournament {
     pub rounds: Vec<Round>,
     /// The final order of the prize places, ties drawn by lot once when the last round is locked.
     pub prize_order: Option<Vec<String>>,
+    /// Filled with the demo players: such a tournament is not counted in the player database.
+    #[serde(default)]
+    pub demo: bool,
 }
 
 impl Tournament {
@@ -161,6 +164,7 @@ impl Tournament {
             players: Vec::new(),
             rounds: Vec::new(),
             prize_order: None,
+            demo: false,
         }
     }
 
@@ -402,14 +406,16 @@ impl Tournament {
             .map_or(0, |prize| prize.boosters)
     }
 
-    /// The same players and number of rounds, without rounds or scores.
+    /// The same number of rounds, with nobody checked in yet: the players of this one come first in the check-in
+    /// list instead.
     pub fn next_tournament(&self, session_id: String) -> Self {
         Self {
             session_id,
             round_count: self.round_count,
-            players: self.players.clone(),
+            players: Vec::new(),
             rounds: Vec::new(),
             prize_order: None,
+            demo: false,
         }
     }
 }
@@ -655,12 +661,12 @@ mod tests {
     }
 
     #[test]
-    fn next_tournament_keeps_players_and_round_count() {
+    fn next_tournament_keeps_round_count_and_checks_nobody_in() {
         let mut tournament = with_players(&["A", "B", "C"]);
         tournament.set_round_count(5);
         tournament.start(&mut no_luck);
         let next = tournament.next_tournament("HT-2000".into());
-        assert_eq!(next.players, tournament.players);
+        assert!(next.players.is_empty());
         assert_eq!(next.round_count, 5);
         assert!(!next.has_started());
         assert_eq!(next.session_id, "HT-2000");

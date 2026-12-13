@@ -19,13 +19,13 @@ The interface is styled as a sci-fi tournament console set on a fixed, cinematic
 - Reset the current session and start a fresh tournament.
 - Responsive layout for desktop and mobile screens.
 - Installable as a PWA, with cached app files and offline tournament control.
-- Twin Suns life counter with 3–5 player layouts, damage tracking, initiative tokens, base selection, round timer, and wake lock support.
+- Twin Suns life counter (Rust + Leptos, in `web/`) with 3–5 player layouts, damage tracking, in-app or physical tokens, base selection, game clock, dice, coin, English and Dutch, and wake lock support. It installs as its own app, "Twin Suns".
 
 ## Run locally
 
-No build step or package installation is required.
+The manager and calendar need no build step. The life counter in `web/` is a Rust app built with [Trunk](https://trunkrs.dev): install Rust with the `wasm32-unknown-unknown` target and Trunk, then run `trunk serve --open` from `web/`. `cargo test` in `web/` runs its tests. Offline support is only switched on in release builds.
 
-From the project directory, start any static web server. For example, with Python:
+For the manager and calendar, start any static web server from the project directory, start any static web server. For example, with Python:
 
 ```bash
 python3 -m http.server 8000
@@ -37,14 +37,14 @@ Opening `index.html` directly may work in many browsers, but using a local serve
 
 ## Use on a phone
 
-Deploy the app over HTTPS, open it on the phone, and choose **Add to Home Screen** or **Install app** in the browser menu. After the first online visit, the manager, calendar, and life-counter app files are cached for offline use. Tournament rosters, scores, and sessions remain available offline through browser storage. The shared player database needs a connection; names used offline are kept locally on that device.
+Deploy the app over HTTPS, open it on the phone, and choose **Add to Home Screen** or **Install app** in the browser menu. After the first online visit, the manager and calendar files are cached for offline use. The life counter at `/life-counter/` is a separate installable app with its own service worker; it keeps its files, fonts, the base list and every card image it has shown available offline. Tournament rosters, scores, and sessions remain available offline through browser storage. The shared player database needs a connection; names used offline are kept locally on that device.
 
 ## Deploy on Vercel
 
 1. Import this repository into Vercel.
 2. In Vercel, open **Marketplace / Storage**, select the Neon database `neon-charcoal-castle`, and connect it to this project. If it is not connected yet, install Neon and select that existing database.
 3. In **Settings → Environment Variables**, confirm that the connection string is available as `DATABASE_URL` for **Production**, **Preview**, and **Development**. `POSTGRES_URL`, `POSTGRES_DATABASE_URL`, and `POSTGRESS_DATABASE_URL` are also supported.
-4. Push to Git. Vercel installs `@neondatabase/serverless` and deploys `api/players.js` as a serverless function automatically.
+4. Push to Git. Vercel installs `@neondatabase/serverless`, deploys `api/players.js` as a serverless function, and runs `scripts/vercel-build.sh` (set in `vercel.json`). That script installs Rust and Trunk, builds the life counter into `dist/life-counter/` and copies the other pages into `dist/`. `vercel.json` redirects the old `/life-counter.html` to `/life-counter/`.
 5. Open the deployed app and add a player. The function creates its `players` table automatically on first use.
 
 Do not commit the real connection string. For local development, copy `.env.example` to `.env.local` and fill in the pooled Neon connection string. Vercel environment-variable changes apply to new deployments, so redeploy after changing them.
@@ -76,7 +76,10 @@ Tables are built around the ideal pod size of four players. The pairing logic al
 | `index.html` | Application markup, typography imports, and theme overrides. |
 | `styles.css` | Main layout, responsive styling, and visual design system. |
 | `app.js` | Session state, table generation, scoring, standings, persistence, and UI behavior. |
-| `life-counter.html` | Full-screen Twin Suns life counter and round controls. |
+| `web/` | The Twin Suns life counter in Rust + Leptos, served at `/life-counter/`. |
+| `life-counter.html` | The old JavaScript life counter, kept for reference; it is not deployed. |
+| `scripts/vercel-build.sh` | Vercel build: the life counter plus the static pages into `dist/`. |
+| `vercel.json` | Build settings, the redirect from the old life counter and service-worker headers. |
 | `manifest.webmanifest` | Install metadata and app icons. |
 | `sw.js` | Offline app-shell and runtime caching. |
 | `pwa.js` | Service-worker registration. |
@@ -84,7 +87,7 @@ Tables are built around the ideal pod size of four players. The pairing logic al
 
 ## Technical notes
 
-- Plain HTML, CSS, and JavaScript; there are no runtime dependencies.
+- The manager and calendar are plain HTML, CSS, and JavaScript, with no runtime dependencies.
 - Google Fonts are loaded from the network for the intended typography. The app remains functional if they are unavailable.
 - Session data is stored under the `holotable-session-v1` key in `localStorage`.
 - Tournament session data is still browser-local, while saved player names are shared through the Vercel Postgres API.

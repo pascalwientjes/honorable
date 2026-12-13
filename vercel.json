@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "bash scripts/vercel-build.sh",
+  "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/life-counter.html", "destination": "/life-counter/", "permanent": false },
+    { "source": "/life-counter", "destination": "/life-counter/", "permanent": false }
+  ],
+  "headers": [
+    {
+      "source": "/(sw\\.js|life-counter/sw\\.js)",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    }
+  ]
+}

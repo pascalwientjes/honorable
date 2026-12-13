@@ -5,20 +5,33 @@ const BLAST_DAMAGE: i32 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlayerCount {
+    /// Two players play the 1v1 Premier format; three to five play Twin Suns.
+    Two,
     Three,
     Four,
     Five,
 }
 
 impl PlayerCount {
-    pub const ALL: [PlayerCount; 3] = [PlayerCount::Three, PlayerCount::Four, PlayerCount::Five];
+    pub const ALL: [PlayerCount; 4] = [
+        PlayerCount::Two,
+        PlayerCount::Three,
+        PlayerCount::Four,
+        PlayerCount::Five,
+    ];
 
     pub fn get(self) -> usize {
         match self {
+            PlayerCount::Two => 2,
             PlayerCount::Three => 3,
             PlayerCount::Four => 4,
             PlayerCount::Five => 5,
         }
+    }
+
+    /// 1v1 Premier: only Initiative and Pass, and one leader.
+    pub fn is_premier(self) -> bool {
+        self == PlayerCount::Two
     }
 }
 
@@ -192,6 +205,8 @@ pub struct Game {
 pub fn default_rotations(count: PlayerCount, is_landscape: bool) -> [Rotation; MAX_PLAYERS] {
     use Rotation::*;
     match (count, is_landscape) {
+        (PlayerCount::Two, true) => [Right, Left, Upright, Upright, Upright],
+        (PlayerCount::Two, false) => [UpsideDown, Upright, Upright, Upright, Upright],
         (PlayerCount::Three, true) => [UpsideDown, UpsideDown, Upright, Upright, Upright],
         (PlayerCount::Three, false) => [Right, Left, Upright, Upright, Upright],
         (PlayerCount::Four, true) => [UpsideDown, UpsideDown, Upright, Upright, Upright],
@@ -251,6 +266,14 @@ impl Game {
         for player in &mut self.players[count.get()..] {
             player.claimed_token = None;
         }
+        // Switching to Premier hands back Blast and Plan, which that format doesn't use.
+        if count.is_premier() {
+            for player in &mut self.players {
+                if matches!(player.claimed_token, Some(Token::Blast | Token::Plan)) {
+                    player.claimed_token = None;
+                }
+            }
+        }
         if self
             .previous_initiative_player
             .is_some_and(|player| player >= count.get())
@@ -271,13 +294,25 @@ impl Game {
             .all(|token| self.holder_of(*token).is_some())
     }
 
+    /// The tokens of the format: Premier has only Initiative and Pass.
+    pub fn is_token_in_play(&self, token: Token) -> bool {
+        !self.player_count.is_premier() || matches!(token, Token::Initiative | Token::Pass)
+    }
+
     pub fn token_state(&self, player: usize, token: Token) -> TokenState {
+        if !self.is_token_in_play(token) {
+            return TokenState::Unavailable;
+        }
         let claimed = self.players[player].claimed_token;
         if claimed == Some(token) {
             return TokenState::HeldByMe;
         }
         if claimed.is_some() {
             return TokenState::Unavailable;
+        }
+        // In Premier a player can pass at any time; in Twin Suns only once the three contested tokens are taken.
+        if token == Token::Pass && self.player_count.is_premier() {
+            return TokenState::Available;
         }
         if token == Token::Pass {
             return match self.are_contested_tokens_all_held() {
@@ -291,12 +326,14 @@ impl Game {
         }
     }
 
-    /// Claiming the token a player already holds releases it, except a pass, which is final.
+    /// Claiming the token a player already holds releases it, except a pass in Twin Suns, which is final.
     /// Claiming Blast deals 1 damage to every other active player; releasing it takes that damage back.
     pub fn claim_token(&mut self, player: usize, token: Token) -> ClaimOutcome {
         match self.token_state(player, token) {
             TokenState::Unavailable => ClaimOutcome::Rejected,
-            TokenState::HeldByMe if token == Token::Pass => ClaimOutcome::Rejected,
+            TokenState::HeldByMe if token == Token::Pass && !self.player_count.is_premier() => {
+                ClaimOutcome::Rejected
+            }
             TokenState::HeldByMe => {
                 self.players[player].claimed_token = None;
                 if token == Token::Blast {
@@ -521,6 +558,71 @@ mod tests {
         game.set_player_count(PlayerCount::Five, false);
         assert_eq!(game.players[4].claimed_token, None);
         assert_eq!(game.holder_of(Token::Initiative), Some(0));
+    }
+
+    #[test]
+    fn premier_has_only_initiative_and_pass() {
+        let game = game_with(PlayerCount::Two);
+        assert_eq!(
+            game.token_state(0, Token::Initiative),
+            TokenState::Available
+        );
+        assert_eq!(game.token_state(0, Token::Pass), TokenState::Available);
+        assert_eq!(game.token_state(0, Token::Blast), TokenState::Unavailable);
+        assert_eq!(game.token_state(0, Token::Plan), TokenState::Unavailable);
+    }
+
+    #[test]
+    fn premier_pass_can_be_taken_back() {
+        let mut game = game_with(PlayerCount::Two);
+        assert_eq!(game.claim_token(0, Token::Pass), ClaimOutcome::Claimed);
+        assert_eq!(game.claim_token(0, Token::Pass), ClaimOutcome::Released);
+        assert_eq!(game.players[0].claimed_token, None);
+    }
+
+    #[test]
+    fn premier_round_ends_when_both_players_hold_a_token() {
+        let mut game = game_with(PlayerCount::Two);
+        assert_eq!(
+            game.claim_token(1, Token::Initiative),
+            ClaimOutcome::Claimed
+        );
+        assert_eq!(
+            game.claim_token(0, Token::Pass),
+            ClaimOutcome::ClaimedAndRoundReady
+        );
+        game.complete_round();
+        assert_eq!(game.previous_initiative_player, Some(1));
+        assert_eq!(game.round, 2);
+    }
+
+    #[test]
+    fn switching_to_premier_hands_back_blast_and_plan() {
+        let mut game = game_with(PlayerCount::Four);
+        game.claim_token(0, Token::Plan);
+        game.claim_token(1, Token::Initiative);
+        game.set_player_count(PlayerCount::Two, false);
+        assert_eq!(game.players[0].claimed_token, None);
+        assert_eq!(game.players[1].claimed_token, Some(Token::Initiative));
+    }
+
+    #[test]
+    fn twin_suns_pass_stays_final() {
+        let mut game = game_with(PlayerCount::Four);
+        game.claim_token(0, Token::Initiative);
+        game.claim_token(1, Token::Blast);
+        game.claim_token(2, Token::Plan);
+        game.claim_token(3, Token::Pass);
+        assert_eq!(game.claim_token(3, Token::Pass), ClaimOutcome::Rejected);
+    }
+
+    #[test]
+    fn premier_seats_face_each_other() {
+        let game = game_with(PlayerCount::Two);
+        assert_eq!(
+            [game.players[0].rotation, game.players[1].rotation],
+            [Rotation::UpsideDown, Rotation::Upright]
+        );
     }
 
     #[test]

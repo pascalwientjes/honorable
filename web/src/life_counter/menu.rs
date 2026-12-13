@@ -121,6 +121,7 @@ pub fn Menu() -> impl IntoView {
                     </div>
                 </div>
             </div>
+            <span class="menu-hint">{move || state.t(Msg::FormatHint)}</span>
 
             <div class="seats">
                 <span class="label">{move || state.t(Msg::Seats)}</span>

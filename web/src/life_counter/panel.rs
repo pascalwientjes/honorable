@@ -19,6 +19,8 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
     let rotation = move || game.with(|g| g.players[player].rotation);
     let damage = move || game.with(|g| g.players[player].damage);
     let hp = move || base.with(|b| b.as_ref().map(|b| b.hp));
+    // A memo, so the token area only rebuilds when the format changes, not on every damage change.
+    let is_premier = Memo::new(move |_| game.with(|g| g.player_count.is_premier()));
     let is_defeated = move || hp().is_some_and(|hp| damage() >= hp);
 
     // Remembers which base's image failed, so the fallback picture resets when the seat gets another base.
@@ -83,16 +85,29 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
                             {EPIC_ACTIONS
                                 .map(|(action, label, msg)| {
                                     let is_used = move || game.with(|g| g.players[player].is_epic_used(action));
+                                    // Premier has one leader: its L1 chip reads Leader and L2 is hidden.
+                                    let is_premier = move || game.with(|g| g.player_count.is_premier());
+                                    let is_shown = move || action != EpicAction::Leader2 || !is_premier();
+                                    let label = move || match (action, is_premier()) {
+                                        (EpicAction::Leader1, true) => state.t(Msg::LeaderChip),
+                                        _ => label,
+                                    };
+                                    let title = move || match (action, is_premier()) {
+                                        (EpicAction::Leader1, true) => state.t(Msg::LeaderEpicUsed),
+                                        _ => state.t(msg),
+                                    };
                                     view! {
-                                        <button
-                                            class="chip"
-                                            class:chip--on=is_used
-                                            aria-pressed=move || is_used().to_string()
-                                            title=move || state.t(msg)
-                                            on:click=move |_| game.update(|g| g.toggle_epic_action(player, action))
-                                        >
-                                            {label}
-                                        </button>
+                                        <Show when=is_shown>
+                                            <button
+                                                class="chip"
+                                                class:chip--on=is_used
+                                                aria-pressed=move || is_used().to_string()
+                                                title=title
+                                                on:click=move |_| game.update(|g| g.toggle_epic_action(player, action))
+                                            >
+                                                {label}
+                                            </button>
+                                        </Show>
                                     }
                                 })}
                         </div>
@@ -119,6 +134,8 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
                     </div>
                     {move || match state.settings.with(|s| s.token_mode) {
                         TokenMode::InApp => view! { <TokenBar player=player /> }.into_any(),
+                        // Premier has no Blast, so with physical tokens there is nothing to tap.
+                        TokenMode::Physical if is_premier.get() => ().into_any(),
                         TokenMode::Physical => {
                             view! {
                                 <button class="tok tok--blast" on:click=move |_| game.update(|g| g.deal_physical_blast(player))>
@@ -164,13 +181,19 @@ fn TokenBar(player: usize) -> impl IntoView {
             </button>
         }
     };
-    let shows_pass =
-        move || game.with(|g| g.token_state(player, Token::Pass) != TokenState::Unavailable);
+    let is_premier = move || game.with(|g| g.player_count.is_premier());
+    // Premier always shows Pass; Twin Suns only once a player can take it.
+    let shows_pass = move || {
+        is_premier() || game.with(|g| g.token_state(player, Token::Pass) != TokenState::Unavailable)
+    };
+    let is_twin_suns = move || !is_premier();
     view! {
         <div class="card__tokens">
             {token_button(Token::Initiative, Msg::TokenInitiative, Msg::TokenInitiativeShort)}
-            {token_button(Token::Blast, Msg::TokenBlast, Msg::TokenBlast)}
-            {token_button(Token::Plan, Msg::TokenPlan, Msg::TokenPlan)}
+            <Show when=is_twin_suns>
+                {token_button(Token::Blast, Msg::TokenBlast, Msg::TokenBlast)}
+                {token_button(Token::Plan, Msg::TokenPlan, Msg::TokenPlan)}
+            </Show>
             <Show when=shows_pass>{token_button(Token::Pass, Msg::TokenPass, Msg::TokenPass)}</Show>
         </div>
     }

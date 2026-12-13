@@ -59,6 +59,7 @@ pub struct Effects {
     coin: RwSignal<Option<Coin>>,
     pub highlight: RwSignal<Option<Highlight>>,
     next_id: StoredValue<u32>,
+    is_picking: StoredValue<bool>,
 }
 
 fn random_below(limit: usize) -> usize {
@@ -81,6 +82,7 @@ impl Effects {
             coin: RwSignal::new(None),
             highlight: RwSignal::new(None),
             next_id: StoredValue::new(0),
+            is_picking: StoredValue::new(false),
         }
     }
 
@@ -210,6 +212,11 @@ impl Effects {
 
     /// Runs the highlight around the table and stops on a random player, then calls `on_picked` with that player.
     pub fn pick_random_player(&self, count: usize, on_picked: impl Fn(usize) + 'static) {
+        if self.is_picking.get_value() {
+            return;
+        }
+        let is_picking = self.is_picking;
+        is_picking.set_value(true);
         self.dice.set(Vec::new());
         self.coin.set(None);
         let winner = random_below(count);
@@ -236,11 +243,15 @@ impl Effects {
                     if let Some(handle) = handle_in_tick.take() {
                         handle.clear();
                     }
+                    is_picking.set_value(false);
                     on_picked(winner);
                 }
             },
             PICK_TICK,
         );
+        if started.is_err() {
+            is_picking.set_value(false);
+        }
         handle.set(started.ok());
     }
 }

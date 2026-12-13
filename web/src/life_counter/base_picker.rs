@@ -72,19 +72,24 @@ pub fn BasePicker(player: usize) -> impl IntoView {
             .update(|g| g.players[player].base_id = Some(base_id));
         close();
     };
-    let add_custom = move |name: String, image_url: String| {
-        let id = format!("CUSTOM-{}", js_sys::Date::now() as u64);
-        let hp = custom_hp
+    let chosen_hp = move || {
+        custom_hp
             .get_untracked()
-            .clamp(CUSTOM_HP_MIN, CUSTOM_HP_MAX);
+            .clamp(CUSTOM_HP_MIN, CUSTOM_HP_MAX)
+    };
+    let add_custom = move |name: String, hp: u32, image_url: String| {
+        let id = format!("CUSTOM-{}", js_sys::Date::now() as u64);
         let base = new_custom_base(id.clone(), name, hp, image_url);
         state.custom_bases.update(|bases| bases.insert(0, base));
-        choose(id);
+        // The picker may have closed while an image was loading; then the base is kept but no seat changes.
+        if state.overlay.get_untracked() == Overlay::BasePicker(player) {
+            choose(id);
+        }
     };
     let use_link = move |_| {
         let url = custom_url.get_untracked().trim().to_string();
         if !url.is_empty() {
-            add_custom(state.t(Msg::CustomBase).to_string(), url);
+            add_custom(state.t(Msg::CustomBase).to_string(), chosen_hp(), url);
         }
     };
     let use_file = move |event: leptos::ev::Event| {
@@ -100,10 +105,11 @@ pub fn BasePicker(player: usize) -> impl IntoView {
         let Ok(reader) = web_sys::FileReader::new() else {
             return;
         };
+        let hp = chosen_hp();
         let reader_in_load = reader.clone();
         let on_load = Closure::once(move || {
             if let Some(data_url) = reader_in_load.result().ok().and_then(|r| r.as_string()) {
-                add_custom(name, data_url);
+                add_custom(name, hp, data_url);
             }
         });
         reader.set_onload(Some(on_load.as_ref().unchecked_ref()));
@@ -213,7 +219,13 @@ pub fn BasePicker(player: usize) -> impl IntoView {
             <div class="picker__results">
                 <Show
                     when=move || !all_bases.with(Vec::is_empty)
-                    fallback=move || view! { <p class="picker__empty">{move || state.t(Msg::LoadingBases)}</p> }
+                    fallback=move || {
+                        let message = move || match state.bases_status.get() {
+                            BasesStatus::Failed => state.t(Msg::BasesNotLoaded),
+                            _ => state.t(Msg::LoadingBases),
+                        };
+                        view! { <p class="picker__empty">{message}</p> }
+                    }
                 >
                     <div class="picker__grid">
                         <For each=move || shown.get() key=|base| base.id.clone() let:base>

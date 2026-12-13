@@ -247,6 +247,10 @@ impl Game {
     pub fn set_player_count(&mut self, count: PlayerCount, is_landscape: bool) {
         self.player_count = count;
         self.apply_default_rotations(is_landscape);
+        // A seat that leaves the table hands its token back, so no token is held twice when it returns.
+        for player in &mut self.players[count.get()..] {
+            player.claimed_token = None;
+        }
         if self
             .previous_initiative_player
             .is_some_and(|player| player >= count.get())
@@ -329,6 +333,13 @@ impl Game {
                 other.damage = other.damage.saturating_add_signed(delta);
             }
         }
+    }
+
+    /// Every active player holds a token, so the round can end.
+    pub fn is_round_ready(&self) -> bool {
+        self.active_players()
+            .iter()
+            .all(|player| player.claimed_token.is_some())
     }
 
     /// The regroup phase: remember who had the initiative, hand all tokens back, start the next round.
@@ -499,6 +510,17 @@ mod tests {
         game.previous_initiative_player = Some(4);
         game.set_player_count(PlayerCount::Four, false);
         assert_eq!(game.previous_initiative_player, None);
+    }
+
+    #[test]
+    fn seat_leaving_the_table_hands_its_token_back() {
+        let mut game = game_with(PlayerCount::Five);
+        game.claim_token(4, Token::Initiative);
+        game.set_player_count(PlayerCount::Four, false);
+        game.claim_token(0, Token::Initiative);
+        game.set_player_count(PlayerCount::Five, false);
+        assert_eq!(game.players[4].claimed_token, None);
+        assert_eq!(game.holder_of(Token::Initiative), Some(0));
     }
 
     #[test]

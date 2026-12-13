@@ -101,14 +101,26 @@ impl From<ApiCard> for Base {
 /// HP a base gets when the API leaves it out, and the default for a custom base.
 pub const DEFAULT_BASE_HP: u32 = 30;
 
+/// One base per set, name and location, as in the old app. The Standard printing wins; a base that only exists as a
+/// promo or foil printing (the P25, P26 and GG sets) keeps the first printing the API lists.
 pub fn parse_swuapi_bases(json: &str) -> Result<Vec<Base>, serde_json::Error> {
     let response: ApiResponse = serde_json::from_str(json)?;
-    Ok(response
-        .cards
-        .into_iter()
-        .filter(|card| card.variant_type == STANDARD_VARIANT)
-        .map(Base::from)
-        .collect())
+    let mut bases: Vec<(Base, bool)> = Vec::new();
+    for card in response.cards {
+        let is_standard = card.variant_type == STANDARD_VARIANT;
+        let base = Base::from(card);
+        let same_base = bases.iter_mut().find(|(kept, _)| {
+            kept.set_code == base.set_code
+                && kept.name == base.name
+                && kept.location == base.location
+        });
+        match same_base {
+            Some(kept) if is_standard && !kept.1 => *kept = (base, true),
+            Some(_) => {}
+            None => bases.push((base, is_standard)),
+        }
+    }
+    Ok(bases.into_iter().map(|(base, _)| base).collect())
 }
 
 /// Ids saved by the old JavaScript app look like `SOR-025-tarkintown`; the API id is `SOR_025`.
@@ -139,10 +151,11 @@ mod tests {
     const FIXTURE: &str = include_str!("../../tests/fixtures/swuapi-bases.json");
 
     #[test]
-    fn keeps_only_the_standard_printing() {
+    fn keeps_one_printing_per_base_preferring_standard() {
         let bases = parse_swuapi_bases(FIXTURE).unwrap();
         let ids: Vec<&str> = bases.iter().map(|b| b.id.as_str()).collect();
-        assert_eq!(ids, vec!["SOR_025", "JTL_031"]);
+        // SOR_291 is the Hyperspace printing of Tarkintown; P25_098 (Theed Palace) only exists as a promo.
+        assert_eq!(ids, vec!["SOR_025", "JTL_031", "P25_098"]);
     }
 
     #[test]

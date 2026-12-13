@@ -66,7 +66,9 @@ pub fn save_settings(settings: &Settings) {
 }
 
 pub fn load_game(is_landscape: bool, now_ms: u64) -> Game {
-    if let Some(game) = read::<Game>(GAME_KEY) {
+    if let Some(mut game) = read::<Game>(GAME_KEY) {
+        // Panels face the seats of the orientation the phone has now, as in the old app.
+        game.apply_default_rotations(is_landscape);
         return game;
     }
     let mut game = Game::new(is_landscape, now_ms);

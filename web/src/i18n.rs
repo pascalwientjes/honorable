@@ -50,6 +50,7 @@ pub enum Msg {
     ChangeBase,
     Defeated,
     LoadingBases,
+    BasesNotLoaded,
     OpenMenu,
     RollDie,
     FlipCoin,
@@ -113,6 +114,7 @@ pub fn t(locale: Locale, msg: Msg) -> &'static str {
             ChangeBase => "Change base",
             Defeated => "Defeated",
             LoadingBases => "Loading bases…",
+            BasesNotLoaded => "Couldn't load the bases. Check your connection and tap refresh.",
             OpenMenu => "Open menu",
             RollDie => "Roll a die",
             FlipCoin => "Flip a coin",
@@ -172,6 +174,9 @@ pub fn t(locale: Locale, msg: Msg) -> &'static str {
             ChangeBase => "Base wijzigen",
             Defeated => "Verslagen",
             LoadingBases => "Bases laden…",
+            BasesNotLoaded => {
+                "De bases konden niet geladen worden. Controleer je verbinding en tik op vernieuwen."
+            }
             OpenMenu => "Menu openen",
             RollDie => "Dobbelsteen gooien",
             FlipCoin => "Munt opgooien",

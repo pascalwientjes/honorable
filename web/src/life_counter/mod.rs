@@ -101,7 +101,19 @@ impl LifeCounter {
         }
         if outcome == ClaimOutcome::ClaimedAndRoundReady {
             let this = *self;
-            set_timeout(move || this.complete_round(), ROUND_END_DELAY);
+            let round = self.game.with_untracked(|g| g.round);
+            // A release, a new game or Next round inside the delay means this round end no longer applies.
+            set_timeout(
+                move || {
+                    let still_ready = this
+                        .game
+                        .with_untracked(|g| g.round == round && g.is_round_ready());
+                    if still_ready {
+                        this.complete_round();
+                    }
+                },
+                ROUND_END_DELAY,
+            );
         }
     }
 

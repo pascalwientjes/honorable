@@ -3,3 +3,7 @@
 !.env.example
 node_modules/
 .vercel/
+
+# Rust app
+web/target/
+web/dist/

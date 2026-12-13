@@ -1,0 +1,64 @@
+{
+  "cards": [
+    {
+      "uuid": "019d3177-24af-778a-888d-a793b5cb5461",
+      "collector_number": "SOR_025",
+      "name": "Tarkintown",
+      "subtitle": null,
+      "type": "Base",
+      "aspects": [
+        "Aggression"
+      ],
+      "traits": [
+        "Lothal"
+      ],
+      "hp": 25,
+      "variant_type": "Standard",
+      "front_image_url": "https://cdn.starwarsunlimited.com/card_SWH_01_025_Tarkintown_Base_d70be70a40.png",
+      "set_code": "SOR",
+      "card_number": "25",
+      "variant_of_uuid": null
+    },
+    {
+      "uuid": "019d3177-602d-7e45-a6e5-46e7994e1b8c",
+      "collector_number": "SOR_291",
+      "name": "Tarkintown",
+      "subtitle": null,
+      "type": "Base",
+      "aspects": [
+        "Aggression"
+      ],
+      "traits": [
+        "Lothal"
+      ],
+      "hp": 25,
+      "variant_type": "Hyperspace",
+      "front_image_url": "https://cdn.starwarsunlimited.com//card_SWH_01_291_Tarkintown_Base_HYP_e953a40aab.png",
+      "set_code": "SOR",
+      "card_number": "291",
+      "variant_of_uuid": "019d3177-24af-778a-888d-a793b5cb5461"
+    },
+    {
+      "uuid": "019d3179-c588-7ac3-8d8e-d1325d378389",
+      "collector_number": "JTL_031",
+      "name": "Lake Country",
+      "subtitle": null,
+      "type": "Base",
+      "aspects": [],
+      "traits": [
+        "Naboo"
+      ],
+      "hp": 34,
+      "variant_type": "Standard",
+      "front_image_url": "https://cdn.starwarsunlimited.com//card_04010031_EN_Lake_Country_Base_7e5f1bfa08.png",
+      "set_code": "JTL",
+      "card_number": "31",
+      "variant_of_uuid": null
+    }
+  ],
+  "pagination": {
+    "limit": 500,
+    "total": 262,
+    "offset": 0
+  }
+}

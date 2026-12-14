@@ -29,8 +29,9 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
         base.with(|base| {
             let base = base.as_ref()?;
             let has_failed = failed_image_for.with(|id| id.as_deref() == Some(base.id.as_str()));
+            let shows_art = state.settings.with(|s| s.shows_base_art);
             match (&base.image_url, has_failed) {
-                (Some(url), false) => Some(url.clone()),
+                (Some(url), false) if shows_art => Some(url.clone()),
                 _ => Some(fallback_image(base)),
             }
         })

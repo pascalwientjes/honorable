@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use crate::app_bar::{App, AppBar};
 use crate::i18n::Locale;
+use crate::motion::Presence;
 use persistence::Settings;
 use players_api::{ApiError, RecordError, SavedPlayer};
 use tournament::{AddPlayerError, Tournament};
@@ -499,6 +500,19 @@ pub fn ManagerPage() -> impl IntoView {
     // The step on screen changes only when the step does, not on every score tap, so a step's own state (such as a
     // half-typed name) survives changes to the tournament.
     let step = Memo::new(move |_| state.shown_step());
+    // Which way the last step change went, so the new step slides in from that side.
+    let direction = Memo::new(move |last: Option<&(usize, &'static str)>| {
+        let index = step_index(
+            step.get(),
+            state.tournament.with_untracked(|t| t.round_count as usize),
+        );
+        let direction = match last {
+            Some(&(previous, _)) if index < previous => "back",
+            Some(&(previous, direction)) if index == previous => direction,
+            _ => "forward",
+        };
+        (index, direction)
+    });
     let heading = move || match step.get() {
         Step::Setup => state.pick("Set up", "Opzetten").to_string(),
         Step::Final => state.pick("Results", "Uitslag").to_string(),
@@ -539,7 +553,7 @@ pub fn ManagerPage() -> impl IntoView {
 
             // During setup a laptop shows the check-in list where the standings would be: they are empty then.
             <div class="body" class:body--setup=move || step.get() == Step::Setup>
-                <main class="main">
+                <main class="main" data-direction=move || direction.get().1>
                     {move || match step.get() {
                         Step::Setup => view! { <setup::SetupView /> }.into_any(),
                         Step::Round(index) => view! { <round::RoundView index=index /> }.into_any(),
@@ -566,7 +580,7 @@ pub fn ManagerPage() -> impl IntoView {
                 </button>
             </footer>
 
-            <Show when=move || state.sheet.get() == Sheet::Standings>
+            <Presence when=Signal::derive(move || state.sheet.get() == Sheet::Standings)>
                 <div class="backdrop backdrop--standings" on:click=move |_| state.sheet.set(Sheet::None)></div>
                 <section
                     class="sheet sheet--standings"
@@ -577,10 +591,10 @@ pub fn ManagerPage() -> impl IntoView {
                     <div class="sheet__grabber"></div>
                     <standings::StandingsPanel closable=true />
                 </section>
-            </Show>
-            <Show when=move || state.sheet.get() == Sheet::Menu>
+            </Presence>
+            <Presence when=Signal::derive(move || state.sheet.get() == Sheet::Menu)>
                 <menu::MenuSheet />
-            </Show>
+            </Presence>
             // Always mounted: screen readers announce a change in a live region, not a region added with its text.
             <div class="toast" class:toast--shown=move || state.toast.with(Option::is_some) role="status">
                 {move || state.toast.get().map(|(_, text)| text)}

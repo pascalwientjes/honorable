@@ -5,4 +5,5 @@ pub mod calendar;
 pub mod i18n;
 pub mod life_counter;
 pub mod manager;
+pub mod motion;
 pub mod offline;

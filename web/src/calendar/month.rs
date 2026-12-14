@@ -99,7 +99,7 @@ fn MonthCell(cell: Cell) -> impl IntoView {
         let events = cell.events.clone();
         move || {
             let locale = state.locale();
-            let titles: Vec<&str> = events.iter().map(|e| text::title(locale, e.kind)).collect();
+            let titles: Vec<&str> = events.iter().map(|e| text::title(locale, e)).collect();
             let date = text::day_title(locale, day);
             if titles.is_empty() {
                 date

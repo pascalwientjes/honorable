@@ -94,9 +94,10 @@ pub enum Kind {
     Draft,
     Regional,
     Release,
+    Prerelease,
 }
 
-/// The groups players filter on and pick for their own calendar: regionals and releases go together.
+/// The groups players filter on and pick for their own calendar: regionals, releases and prereleases go together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Group {
@@ -121,7 +122,7 @@ impl Kind {
             Kind::TwinSuns => Group::TwinSuns,
             Kind::Premier => Group::Premier,
             Kind::Draft => Group::Draft,
-            Kind::Regional | Kind::Release => Group::Special,
+            Kind::Regional | Kind::Release | Kind::Prerelease => Group::Special,
         }
     }
 }
@@ -144,6 +145,7 @@ pub struct VenueInfo {
 const REGIONAL_URL: &str =
     "https://www.fanfinity.gg/event/star-wars-unlimited-regional-championship-utrecht-2026/";
 const ICONS_URL: &str = "https://starwarsunlimited.com/articles/unlimited-icons";
+const LEGACY_URL: &str = "https://starwarsunlimited.com/articles/legacy-of-skywalker";
 
 impl Venue {
     pub fn info(self) -> VenueInfo {
@@ -194,6 +196,12 @@ pub enum Detail {
     /// Day 1, 2 or 3.
     RegionalDay(u32),
     IconsRelease,
+    /// Free entry, as a thank-you to the community for collecting the empty cans.
+    FreeTwinSuns,
+    LegacyRelease,
+    LegacyPrereleaseGamerzParadize,
+    /// Its date is not announced by the store yet.
+    LegacyPrereleaseSpelkwartier,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -310,6 +318,13 @@ pub fn year_events(year: i32) -> Vec<Event> {
         });
     }
 
+    for (replaces, event) in one_off_events(year) {
+        if let Some(replaces) = replaces {
+            events.retain(|e| e.id != replaces);
+        }
+        events.push(event);
+    }
+
     events.sort_by(|a, b| {
         a.day
             .cmp(&b.day)
@@ -318,15 +333,66 @@ pub fn year_events(year: i32) -> Vec<Event> {
     events
 }
 
+/// Events that happen once, each with the id of the regular event it takes the place of, if any.
+fn one_off_events(year: i32) -> Vec<(Option<&'static str>, Event)> {
+    match year {
+        2026 => vec![(
+            Some("premier-2026-12-18"),
+            Event {
+                id: "free-twin-suns-2026-12-18".into(),
+                day: Day::new(2026, 12, 18),
+                kind: Kind::TwinSuns,
+                venue: Venue::GamerzParadize,
+                detail: Detail::FreeTwinSuns,
+                time: EVENING,
+                url: None,
+            },
+        )],
+        2027 => vec![
+            (
+                Some("premier-2027-02-05"),
+                Event {
+                    id: "legacy-prerelease-gamerzparadize-2027-02-05".into(),
+                    day: Day::new(2027, 2, 5),
+                    kind: Kind::Prerelease,
+                    venue: Venue::GamerzParadize,
+                    detail: Detail::LegacyPrereleaseGamerzParadize,
+                    time: Some(("18:00", "22:00")),
+                    url: Some("https://www.facebook.com/events/1715521903539502"),
+                },
+            ),
+            (
+                Some("spelkwartier-2027-02-10"),
+                Event {
+                    id: "legacy-prerelease-spelkwartier-2027-02-10".into(),
+                    day: Day::new(2027, 2, 10),
+                    kind: Kind::Prerelease,
+                    venue: Venue::Spelkwartier,
+                    detail: Detail::LegacyPrereleaseSpelkwartier,
+                    time: Some(("18:30", "22:30")),
+                    url: Some("https://spelkwartier.nl/"),
+                },
+            ),
+            (
+                None,
+                Event {
+                    id: "legacy-release-2027-02-12".into(),
+                    day: Day::new(2027, 2, 12),
+                    kind: Kind::Release,
+                    venue: Venue::Online,
+                    detail: Detail::LegacyRelease,
+                    time: None,
+                    url: Some(LEGACY_URL),
+                },
+            ),
+        ],
+        _ => Vec::new(),
+    }
+}
+
 /// The English title, which also orders events on the same day the way the old calendar did.
 pub fn english_title(event: &Event) -> &'static str {
-    match event.kind {
-        Kind::TwinSuns => "Twin Suns Tournament",
-        Kind::Premier => "Premier Tournament",
-        Kind::Draft => "Draft Night",
-        Kind::Regional => "Utrecht Regional Championship",
-        Kind::Release => "Unlimited: Icons 2026 Release",
-    }
+    super::text::title(crate::i18n::Locale::En, event)
 }
 
 #[cfg(test)]
@@ -366,8 +432,11 @@ mod tests {
             vec![("twin-suns-2026-12-11".into(), Kind::TwinSuns)]
         );
         assert_eq!(
-            on(2026, 12, 18),
-            vec![("premier-2026-12-18".into(), Kind::Premier)]
+            on(2026, 11, 20)
+                .iter()
+                .filter(|(_, k)| *k == Kind::Premier)
+                .count(),
+            1
         );
         assert_eq!(
             on(2026, 12, 25),
@@ -410,10 +479,71 @@ mod tests {
                 .count(),
             1
         );
-        assert!(
-            year_events(2027)
-                .iter()
-                .all(|e| e.kind != Kind::Regional && e.kind != Kind::Release)
+        assert!(year_events(2027).iter().all(|e| e.kind != Kind::Regional));
+    }
+
+    fn find(id: &str) -> Event {
+        let year = id.rsplit('-').nth(2).and_then(|y| y.parse().ok()).unwrap();
+        year_events(year)
+            .into_iter()
+            .find(|e| e.id == id)
+            .unwrap_or_else(|| panic!("no event {id}"))
+    }
+
+    #[test]
+    fn the_free_twin_suns_replaces_the_premier_of_18_december() {
+        assert_eq!(
+            on(2026, 12, 18),
+            vec![("free-twin-suns-2026-12-18".into(), Kind::TwinSuns)]
+        );
+        let event = find("free-twin-suns-2026-12-18");
+        assert_eq!(event.venue, Venue::GamerzParadize);
+        assert_eq!(event.detail, Detail::FreeTwinSuns);
+        assert_eq!(event.time, Some(("19:00", "23:00")));
+    }
+
+    #[test]
+    fn legacy_of_skywalker_releases_on_12_february_2027() {
+        let event = find("legacy-release-2027-02-12");
+        assert_eq!(event.kind, Kind::Release);
+        assert_eq!(event.time, None);
+        assert_eq!(event.url, Some(LEGACY_URL));
+        // The Friday night itself stays.
+        assert!(on(2027, 2, 12).contains(&("twin-suns-2027-02-12".into(), Kind::TwinSuns)));
+    }
+
+    #[test]
+    fn the_spelkwartier_prerelease_replaces_its_wednesday() {
+        assert_eq!(
+            on(2027, 2, 10),
+            vec![(
+                "legacy-prerelease-spelkwartier-2027-02-10".into(),
+                Kind::Prerelease
+            )]
+        );
+        let event = find("legacy-prerelease-spelkwartier-2027-02-10");
+        assert_eq!(event.venue, Venue::Spelkwartier);
+        assert_eq!(event.detail, Detail::LegacyPrereleaseSpelkwartier);
+        assert_eq!(event.time, Some(("18:30", "22:30")));
+        assert_eq!(event.kind.group(), Group::Special);
+    }
+
+    #[test]
+    fn the_gamerzparadize_prerelease_replaces_the_premier_of_5_february() {
+        assert_eq!(
+            on(2027, 2, 5),
+            vec![(
+                "legacy-prerelease-gamerzparadize-2027-02-05".into(),
+                Kind::Prerelease
+            )]
+        );
+        let event = find("legacy-prerelease-gamerzparadize-2027-02-05");
+        assert_eq!(event.venue, Venue::GamerzParadize);
+        assert_eq!(event.detail, Detail::LegacyPrereleaseGamerzParadize);
+        assert_eq!(event.time, Some(("18:00", "22:00")));
+        assert_eq!(
+            event.url,
+            Some("https://www.facebook.com/events/1715521903539502")
         );
     }
 

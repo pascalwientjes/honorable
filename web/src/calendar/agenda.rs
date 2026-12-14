@@ -132,8 +132,8 @@ fn NextUp(event: Event) -> impl IntoView {
                 </span>
                 <span class="visually-hidden">{move || text::long_date(state.locale(), day)}</span>
                 <strong class="next-up__title">{
-                    let kind = event.kind;
-                    move || text::title(state.locale(), kind)
+                    let event = event.clone();
+                    move || text::title(state.locale(), &event)
                 }</strong>
                 <span class="muted">
                     {
@@ -172,7 +172,10 @@ pub fn EventRow(event: Event) -> impl IntoView {
             <span class="event-row__text">
                 <span class="event-row__title">
                     <i class=format!("dot {}", group_class(kind.group())) aria-hidden="true"></i>
-                    <strong>{move || text::title(state.locale(), kind)}</strong>
+                    <strong>{
+                        let event = event.clone();
+                        move || text::title(state.locale(), &event)
+                    }</strong>
                 </span>
                 <span class="muted">{time} " · " {venue}</span>
             </span>

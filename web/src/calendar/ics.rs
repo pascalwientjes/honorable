@@ -46,7 +46,7 @@ fn event_lines(event: &Event, locale: Locale, stamp: &str) -> String {
     format!(
         "BEGIN:VEVENT\r\nUID:{}@holotable\r\nDTSTAMP:{stamp}\r\n{timing}\r\nSUMMARY:{}\r\nDESCRIPTION:{}{url}\r\nEND:VEVENT",
         event.id,
-        escape(text::title(locale, event.kind)),
+        escape(text::title(locale, event)),
         escape(&text::description(locale, event)),
     )
 }

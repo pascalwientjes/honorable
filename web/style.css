@@ -234,6 +234,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   display: flex; align-items: center; justify-content: center;
 }
 .step:active { background: var(--accent); color: var(--on-accent); }
+/* Drawn, not typed: a font sets + and − a little above the middle of the line. Sized by the font size. */
+.step svg { width: .5em; height: .5em; fill: none; stroke: currentColor; stroke-width: 5.6; }
 
 .tok {
   flex: 1; min-width: 0; height: 40px; padding: 0 4px; border-radius: 2px;

@@ -174,7 +174,7 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
                             aria-label=move || state.t(Msg::RemoveDamage)
                             on:click=move |_| game.update(|g| g.change_damage(player, -1))
                         >
-                            "−"
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h22"></path></svg>
                         </button>
                         <div class="card__damage">
                             <span class="card__number" class:card__number--defeated=is_defeated>
@@ -190,7 +190,7 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
                             aria-label=move || state.t(Msg::AddDamage)
                             on:click=move |_| game.update(|g| g.change_damage(player, 1))
                         >
-                            "+"
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h22M12 1v22"></path></svg>
                         </button>
                     </div>
                     {move || {

@@ -122,7 +122,7 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
 
     view! {
         <div class=slot_class style=format!("grid-area:p{}", player + 1)>
-            <div class=card_class style=card_style>
+            <div class=card_class style=card_style data-turn=move || rotation().degrees()>
                 {move || image().map(|src| view! { <img class="card__art" src=src alt="" on:error=on_image_error /> })}
                 <div class="card__shade" class:card__shade--defeated=is_defeated></div>
                 <div class="card__content">

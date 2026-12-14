@@ -78,6 +78,20 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   .app-bar--table { display: none; }
   .table { inset: 0; padding-top: max(var(--gap), env(safe-area-inset-top)); }
   .fx .toast { top: max(16px, env(safe-area-inset-top)); }
+
+  /* Four players: the seats meet in the middle and the centre bar floats over them, so the base art gets the room. */
+  .table.table--4p { --hub-clear: 20px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "p1 p2" "p3 p4"; }
+  .table.table--4p .hub { grid-area: 1 / 1 / -1 / -1; }
+  /* The controls keep clear of the bar on the card edge that faces the middle; the art still fills the seat. */
+  .table--4p .card__content { position: absolute; inset: 0; height: auto; }
+  .table--4p .seat:nth-child(-n+2) .card[data-turn="0"] .card__content { bottom: var(--hub-clear); }
+  .table--4p .seat:nth-child(-n+2) .card[data-turn="180"] .card__content { top: var(--hub-clear); }
+  .table--4p .seat:nth-child(-n+2) .card[data-turn="90"] .card__content { right: var(--hub-clear); }
+  .table--4p .seat:nth-child(-n+2) .card[data-turn="-90"] .card__content { left: var(--hub-clear); }
+  .table--4p .seat:nth-child(n+3) .card[data-turn="0"] .card__content { top: var(--hub-clear); }
+  .table--4p .seat:nth-child(n+3) .card[data-turn="180"] .card__content { bottom: var(--hub-clear); }
+  .table--4p .seat:nth-child(n+3) .card[data-turn="90"] .card__content { left: var(--hub-clear); }
+  .table--4p .seat:nth-child(n+3) .card[data-turn="-90"] .card__content { right: var(--hub-clear); }
 }
 
 /* Premier: the two players face each other across the phone. */

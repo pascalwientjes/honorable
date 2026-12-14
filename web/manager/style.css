@@ -250,9 +250,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 .sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sheet__title { font-family: var(--display); font-size: 22px; font-weight: 700; }
 .sheet__body { display: flex; flex-direction: column; gap: 18px; overflow-y: auto; min-height: 0; }
-.menu-actions, .menu-links { display: flex; flex-direction: column; gap: 8px; }
-.menu-links { flex-direction: row; }
-.menu-links .button { flex: 1; }
+.menu-actions { display: flex; flex-direction: column; gap: 8px; }
 .menu-section { display: flex; flex-direction: column; gap: 8px; }
 .saved-list { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
 .saved-list__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }

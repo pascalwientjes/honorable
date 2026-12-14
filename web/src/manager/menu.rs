@@ -75,11 +75,6 @@ pub fn MenuSheet() -> impl IntoView {
                     </ul>
                 </section>
 
-                <nav class="menu-links" aria-label=move || state.pick("Other pages", "Andere pagina's")>
-                    <a class="button" href="/life-counter/">{move || state.pick("Life counter", "Life counter")}</a>
-                    <a class="button" href="/">{move || state.pick("Calendar", "Kalender")}</a>
-                </nav>
-
                 <div class="segmented segmented--small" role="group" aria-label=move || state.pick("Language", "Taal")>
                     {Locale::ALL
                         .map(|locale| {

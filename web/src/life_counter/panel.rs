@@ -132,6 +132,19 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
                             "+"
                         </button>
                     </div>
+                    {move || {
+                        hp()
+                            .map(|hp| {
+                                view! {
+                                    <div
+                                        class="card__meter"
+                                        class:card__meter--defeated=is_defeated
+                                        style=move || format!("--hp:{hp};--damage:{}", damage())
+                                        aria-hidden="true"
+                                    ></div>
+                                }
+                            })
+                    }}
                     {move || match state.settings.with(|s| s.token_mode) {
                         TokenMode::InApp => view! { <TokenBar player=player /> }.into_any(),
                         // Premier has no Blast, so with physical tokens there is nothing to tap.

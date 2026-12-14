@@ -254,6 +254,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   .step { width: 72px; height: 72px; font-size: 34px; }
   .tok { height: 48px; font-size: 14px; }
 }
+/* Medium panels: the seats with 4 players on a phone. Tighter, so the damage meter fits. */
+@container (max-height: 229px) {
+  .card__content { padding: 10px 12px; gap: 4px; }
+  .card__number { font-size: 60px; }
+}
 /* Short panels: the side seats with 5 players, and phones in landscape. */
 @container (max-height: 165px) {
   .card__content { padding: 8px 12px; gap: 4px; }

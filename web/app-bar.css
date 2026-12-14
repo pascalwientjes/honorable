@@ -32,6 +32,11 @@
 }
 .app-bar a:focus-visible { outline: 2px solid #f0b35a; outline-offset: 2px; }
 
+/* Phones: less spacing, so the longest name fits beside its icon. */
+@media (max-width: 400px) {
+  .app-bar__tab { letter-spacing: .04em; }
+}
+
 /* The smallest phones have no room for the icons next to the names. */
 @media (max-width: 359px) {
   .app-bar__tab svg { display: none; }

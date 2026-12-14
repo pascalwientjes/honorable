@@ -1,0 +1,48 @@
+/* The header with the three apps, shared by the calendar, the manager and the life counter (src/app_bar.rs). */
+
+:root { --app-bar-height: 56px; }
+
+.app-bar {
+  flex: none;
+  height: var(--app-bar-height);
+  box-sizing: border-box;
+  padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: #0b0d10;
+  border-bottom: 1px solid #ffffff14;
+}
+
+/* On a phone the tabs take the whole width; the Events tab is the way home. */
+.app-bar__brand { display: none; }
+.app-bar__tabs { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+
+.app-bar__tab {
+  min-width: 0; height: 44px; padding: 0 6px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+  color: #9aa1ad; text-decoration: none;
+}
+.app-bar__tab svg { flex: none; }
+.app-bar__tab:hover { color: #e7e9ee; }
+.app-bar__tab--on, .app-bar__tab--on:hover { color: #f0b35a; background: #f0b35a1f; }
+.app-bar a:focus-visible { outline: 2px solid #f0b35a; outline-offset: 2px; }
+
+/* The smallest phones have no room for the icons next to the names. */
+@media (max-width: 359px) {
+  .app-bar__tab svg { display: none; }
+}
+
+@media (min-width: 720px) {
+  :root { --app-bar-height: 64px; }
+  .app-bar { padding: 10px max(24px, env(safe-area-inset-right)) 10px max(24px, env(safe-area-inset-left)); }
+  .app-bar__brand {
+    height: 44px; flex: none; display: flex; align-items: center; gap: 10px;
+    font-family: "Space Grotesk", system-ui, sans-serif; font-size: 18px; font-weight: 700;
+    color: #e7e9ee; text-decoration: none;
+  }
+  .app-bar__brand svg { color: #f0b35a; }
+  .app-bar__tabs { flex: none; display: flex; }
+  .app-bar__tab { padding: 0 16px; font-size: 14px; }
+}

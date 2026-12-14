@@ -48,15 +48,28 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
 }
 
+/* ---------- Header ---------- */
+
+/* Above the table, below the notch. A phone on its side gives the whole screen to the table; a wide screen keeps it. */
+.app-bar--table { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; }
+.app-bar--table::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: env(safe-area-inset-top); background: inherit;
+}
+
 /* ---------- Table layout ---------- */
 
 .table {
   position: fixed;
-  inset: 0;
+  inset: calc(var(--app-bar-height) + env(safe-area-inset-top)) 0 0;
   display: grid;
   gap: var(--gap);
-  padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
+  padding: var(--gap) max(var(--gap), env(safe-area-inset-right))
     max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .app-bar--table { display: none; }
+  .table { inset: 0; padding-top: max(var(--gap), env(safe-area-inset-top)); }
+  .fx .toast { top: max(16px, env(safe-area-inset-top)); }
 }
 
 /* Premier: the two players face each other across the phone. */
@@ -330,7 +343,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .coin-stage .fx__banner { top: calc(50% + 90px); }
 
 .toast {
-  position: absolute; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%);
+  position: absolute; left: 50%; top: calc(var(--app-bar-height) + env(safe-area-inset-top) + 16px); transform: translateX(-50%);
   max-width: calc(100% - 32px);
   padding: 10px 18px; border-radius: 999px;
   background: #0b0d10f2; box-shadow: 0 0 0 1px #f0b35ab3, 0 10px 30px #000c;
@@ -413,7 +426,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .button {
   flex: 1; height: 48px; padding: 0 16px; border-radius: 14px;
   border: 1px solid #ffffff26; background: var(--control);
-  font-weight: 600; font-size: 14px;
+  font-weight: 600; font-size: 14px; color: var(--text); text-decoration: none;
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer;
 }

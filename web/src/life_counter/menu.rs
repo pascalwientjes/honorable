@@ -4,6 +4,7 @@ use super::card_art::fallback_image;
 use super::game::{PlayerCount, TokenMode};
 use super::wake_lock::WakeLockStatus;
 use super::{LifeCounter, Overlay, current_time_ms, format_long_time, format_short_time};
+use crate::app_bar::App;
 use crate::i18n::{self, Locale, Msg};
 
 #[component]
@@ -148,6 +149,7 @@ pub fn Menu() -> impl IntoView {
             </div>
 
             <div class="sheet__footer">
+                <a class="button button--compact" href=App::Calendar.href()>{move || state.t(Msg::BackHome)}</a>
                 <div class="segmented segmented--small" role="group" aria-label=move || state.t(Msg::Language)>
                     {Locale::ALL
                         .map(|locale| {

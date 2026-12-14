@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use wasm_bindgen::JsCast;
 
+use crate::app_bar::{App, AppBar};
 use crate::i18n::Locale;
 use schedule::{Day, Event, Group};
 
@@ -281,6 +282,7 @@ pub fn CalendarPage() -> impl IntoView {
 
     view! {
         <div class="app">
+            <AppBar active=App::Calendar locale=Signal::derive(move || state.locale()) />
             <header class="top">
                 <div class="top__row">
                     <div class="top__titles">
@@ -288,8 +290,6 @@ pub fn CalendarPage() -> impl IntoView {
                         <h1 class="top__heading">{move || state.pick("What's on", "Agenda")}</h1>
                     </div>
                     <div class="top__actions">
-                        <a class="button button--wide-only" href="/manager/">{move || state.pick("Tournament manager", "Toernooimanager")}</a>
-                        <a class="button button--wide-only" href="/life-counter/">"Life counter"</a>
                         <button
                             class="icon-button"
                             aria-label=move || state.pick("Add events to my calendar", "Evenementen aan mijn agenda toevoegen")
@@ -303,27 +303,6 @@ pub fn CalendarPage() -> impl IntoView {
                     </div>
                 </div>
                 <Show when=move || !state.wide.get()>
-                    <nav class="tiles" aria-label=move || state.pick("Apps", "Apps")>
-                        <a class="tile" href="/manager/">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                <path d="M8 4h8v4a4 4 0 0 1-8 0V4zM12 12v4M8 20h8M16 6h3a2 2 0 0 1-2 4h-1M8 6H5a2 2 0 0 0 2 4h1"></path>
-                            </svg>
-                            <span class="tile__text">
-                                <strong>{move || state.pick("Tournament", "Toernooi")}</strong>
-                                <span>{move || state.pick("Run tonight's event", "Leid het toernooi van vanavond")}</span>
-                            </span>
-                        </a>
-                        <a class="tile" href="/life-counter/">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                <circle cx="9" cy="12" r="5"></circle>
-                                <circle cx="16" cy="9" r="3"></circle>
-                            </svg>
-                            <span class="tile__text">
-                                <strong>"Life counter"</strong>
-                                <span>{move || state.pick("Track bases and tokens", "Bases en tokens bijhouden")}</span>
-                            </span>
-                        </a>
-                    </nav>
                     <div class="segmented" role="group" aria-label=move || state.pick("View", "Weergave")>
                         <button
                             class="segmented__option"

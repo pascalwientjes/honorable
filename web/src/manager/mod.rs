@@ -16,6 +16,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::time::Duration;
 
+use crate::app_bar::{App, AppBar};
 use crate::i18n::Locale;
 use persistence::Settings;
 use players_api::{ApiError, SavedPlayer};
@@ -497,6 +498,7 @@ pub fn ManagerPage() -> impl IntoView {
 
     view! {
         <div class="app">
+            <AppBar active=App::Manager locale=Signal::derive(move || state.locale()) />
             <header class="top">
                 <div class="top__row">
                     <div class="top__titles">

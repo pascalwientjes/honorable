@@ -123,6 +123,25 @@ pub fn Menu() -> impl IntoView {
                 </div>
             </div>
             <span class="menu-hint">{move || state.t(Msg::FormatHint)}</span>
+            <div class="menu-field">
+                <span class="label">{move || state.t(Msg::BaseArt)}</span>
+                <div class="segmented">
+                    {[(false, Msg::Off), (true, Msg::On)]
+                        .map(|(shows, msg)| {
+                            let is_on = move || state.settings.with(|s| s.shows_base_art == shows);
+                            view! {
+                                <button
+                                    class="segmented__option"
+                                    class:segmented__option--on=is_on
+                                    aria-pressed=move || is_on().to_string()
+                                    on:click=move |_| state.settings.update(|s| s.shows_base_art = shows)
+                                >
+                                    {move || state.t(msg)}
+                                </button>
+                            }
+                        })}
+                </div>
+            </div>
 
             <div class="seats">
                 <span class="label">{move || state.t(Msg::Seats)}</span>

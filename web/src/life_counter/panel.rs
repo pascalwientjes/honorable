@@ -29,8 +29,9 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
         base.with(|base| {
             let base = base.as_ref()?;
             let has_failed = failed_image_for.with(|id| id.as_deref() == Some(base.id.as_str()));
+            let shows_art = state.settings.with(|s| s.shows_base_art);
             match (&base.image_url, has_failed) {
-                (Some(url), false) => Some(url.clone()),
+                (Some(url), false) if shows_art => Some(url.clone()),
                 _ => Some(fallback_image(base)),
             }
         })
@@ -57,7 +58,10 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
         };
         match hit() {
             Some(blast) if !blast.is_released => {
-                format!("{picked} seat--hit-{}", if blast.id % 2 == 0 { "a" } else { "b" })
+                format!(
+                    "{picked} seat--hit-{}",
+                    if blast.id % 2 == 0 { "a" } else { "b" }
+                )
             }
             _ => picked.to_string(),
         }
@@ -93,14 +97,16 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
             }
             .into_any(),
         });
-        let claim_view = claim.filter(|c| c.player == player && c.token != Token::Blast).map(|c| {
-            let class = match c.token {
-                Token::Initiative => "fx-seat fx-seat--initiative",
-                Token::Plan => "fx-seat fx-seat--plan",
-                _ => "fx-seat fx-seat--pass",
-            };
-            view! { <div class=class></div> }
-        });
+        let claim_view = claim
+            .filter(|c| c.player == player && c.token != Token::Blast)
+            .map(|c| {
+                let class = match c.token {
+                    Token::Initiative => "fx-seat fx-seat--initiative",
+                    Token::Plan => "fx-seat fx-seat--plan",
+                    _ => "fx-seat fx-seat--pass",
+                };
+                view! { <div class=class></div> }
+            });
         (blast_view, claim_view)
     };
     let card_class = move || match rotation().is_sideways() {

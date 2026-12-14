@@ -20,6 +20,10 @@ const CUSTOM_SET_CODE: &str = "CUSTOM";
 pub struct Settings {
     pub locale: Locale,
     pub token_mode: TokenMode,
+    /// The base's card art behind its seat; off shows the base's aspect colour. Settings saved before this
+    /// option existed read as off too.
+    #[serde(default)]
+    pub shows_base_art: bool,
 }
 
 fn storage() -> Option<web_sys::Storage> {
@@ -58,6 +62,7 @@ pub fn load_settings(browser_language: Option<String>) -> Settings {
             .map(|tag| Locale::from_language_tag(&tag))
             .unwrap_or_default(),
         token_mode: TokenMode::default(),
+        shows_base_art: false,
     })
 }
 
@@ -204,6 +209,22 @@ pub fn new_custom_base(id: String, name: String, hp: u32, image_url: String) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_saved_before_the_base_art_option_show_no_art() {
+        let saved = serde_json::to_string(&Settings {
+            locale: Locale::Nl,
+            token_mode: TokenMode::Physical,
+            shows_base_art: true,
+        })
+        .unwrap()
+        .replace(",\"shows_base_art\":true", "");
+        assert!(!saved.contains("shows_base_art"), "{saved}");
+        let settings: Settings = serde_json::from_str(&saved).unwrap();
+        assert!(!settings.shows_base_art);
+        assert_eq!(settings.token_mode, TokenMode::Physical);
+        assert_eq!(settings.locale, Locale::Nl);
+    }
 
     #[test]
     fn legacy_game_keeps_count_and_bases_but_not_damage() {

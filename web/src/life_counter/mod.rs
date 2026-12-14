@@ -17,8 +17,8 @@ use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
 use crate::app_bar::{App, AppBar};
-use crate::motion::Presence;
 use crate::i18n::{self, Locale, Msg};
+use crate::motion::Presence;
 use bases::{Base, SWUAPI_BASES_URL, parse_swuapi_bases};
 use effects::{Effects, EffectsOverlay, Toast};
 use game::{ClaimOutcome, Game, PlayerCount, Token};
@@ -322,10 +322,12 @@ pub fn LifeCounterPage() -> impl IntoView {
         visibility.remove();
     });
 
-    let picker_seat = Memo::new(move |last: Option<&Option<usize>>| match state.overlay.get() {
-        Overlay::BasePicker(player) => Some(player),
-        _ => last.copied().flatten(),
-    });
+    let picker_seat = Memo::new(
+        move |last: Option<&Option<usize>>| match state.overlay.get() {
+            Overlay::BasePicker(player) => Some(player),
+            _ => last.copied().flatten(),
+        },
+    );
 
     let table_class = move || {
         let count = state.game.with(|g| g.player_count.get());

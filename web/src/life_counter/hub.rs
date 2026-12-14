@@ -45,7 +45,8 @@ pub fn Hub() -> impl IntoView {
             </button>
             <button class="hub__status" aria-label=move || state.t(Msg::OpenMenu) on:click=move |_| state.overlay.set(Overlay::Menu)>
                 <Show when=tracks_rounds>
-                    <span>"R"{round}</span>
+                    // A new element per round, so the number flips in when the round changes.
+                    {move || view! { <span class="hub__round">"R"{round()}</span> }}
                     <span class="hub__dot" aria-hidden="true">"·"</span>
                 </Show>
                 <span class:hub__paused=move || state.game.with(|g| g.clock.is_paused())>{time}</span>

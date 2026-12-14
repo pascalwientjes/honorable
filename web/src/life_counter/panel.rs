@@ -39,13 +39,69 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
         failed_image_for.set(base.with_untracked(|b| b.as_ref().map(|b| b.id.clone())));
     };
 
+    // Blast damage landing on this seat; two classes take turns so a quick second Blast shakes the seat again.
+    let hit = move || {
+        state
+            .effects
+            .blast
+            .get()
+            .filter(|blast| blast.from != player)
+    };
     let slot_class = move || {
         let highlight = state.effects.highlight.get();
-        match highlight {
+        let picked = match highlight {
+            Some(h) if h.player == player && h.is_settled => "seat seat--picked seat--chosen",
             Some(h) if h.player == player => "seat seat--picked",
             Some(_) => "seat seat--dimmed",
             None => "seat",
+        };
+        match hit() {
+            Some(blast) if !blast.is_released => {
+                format!("{picked} seat--hit-{}", if blast.id % 2 == 0 { "a" } else { "b" })
+            }
+            _ => picked.to_string(),
         }
+    };
+    // Which way the damage last moved, so the number punches up or settles down.
+    let damage_change = Memo::new(move |last: Option<&(u32, &'static str)>| {
+        let now = damage();
+        let direction = match last {
+            Some(&(before, _)) if now > before => "up",
+            Some(&(before, _)) if now < before => "down",
+            Some(&(_, direction)) => direction,
+            None => "still",
+        };
+        (now, direction)
+    });
+    // The flourish on this seat: Blast going out or landing, or the token just claimed here.
+    let flourish = move || {
+        let blast = state.effects.blast.get();
+        let claim = state.effects.claim.get();
+        let blast_view = blast.map(|blast| match (blast.from == player, blast.is_released) {
+            (true, false) => view! { <div class="fx-seat fx-seat--blast-out"></div> }.into_any(),
+            (true, true) => ().into_any(),
+            (false, false) => view! {
+                <div class="fx-seat fx-seat--hit">
+                    <span class="fx-seat__float">"+1"</span>
+                </div>
+            }
+            .into_any(),
+            (false, true) => view! {
+                <div class="fx-seat fx-seat--heal">
+                    <span class="fx-seat__float">"−1"</span>
+                </div>
+            }
+            .into_any(),
+        });
+        let claim_view = claim.filter(|c| c.player == player && c.token != Token::Blast).map(|c| {
+            let class = match c.token {
+                Token::Initiative => "fx-seat fx-seat--initiative",
+                Token::Plan => "fx-seat fx-seat--plan",
+                _ => "fx-seat fx-seat--pass",
+            };
+            view! { <div class=class></div> }
+        });
+        (blast_view, claim_view)
     };
     let card_class = move || match rotation().is_sideways() {
         true => "card card--sideways",
@@ -121,7 +177,12 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
                             "−"
                         </button>
                         <div class="card__damage">
-                            <span class="card__number" class:card__number--defeated=is_defeated>{damage}</span>
+                            <span class="card__number" class:card__number--defeated=is_defeated>
+                                {move || {
+                                    let (value, direction) = damage_change.get();
+                                    view! { <span class=format!("card__value card__value--{direction}")>{value}</span> }
+                                }}
+                            </span>
                             {move || hp().map(|hp| view! { <span class="card__hp">"/ "{hp}</span> })}
                         </div>
                         <button
@@ -151,7 +212,10 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
                         TokenMode::Physical if is_premier.get() => ().into_any(),
                         TokenMode::Physical => {
                             view! {
-                                <button class="tok tok--blast" on:click=move |_| game.update(|g| g.deal_physical_blast(player))>
+                                <button class="tok tok--blast" on:click=move |_| {
+                                    game.update(|g| g.deal_physical_blast(player));
+                                    state.effects.blast(player, false);
+                                }>
                                     <span class="tok__long">{move || state.t(Msg::PhysicalBlast)}</span>
                                     <span class="tok__short">{move || state.t(Msg::PhysicalBlastShort)}</span>
                                 </button>
@@ -160,6 +224,7 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
                         }
                     }}
                 </div>
+                <div class="card__fx" aria-hidden="true">{flourish}</div>
                 <Show when=is_defeated>
                     <div class="card__defeated">{move || state.t(Msg::Defeated)}</div>
                 </Show>

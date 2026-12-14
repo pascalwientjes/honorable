@@ -332,7 +332,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   position: absolute;
   left: var(--x); top: var(--y);
   width: 64px; height: 64px; margin: -32px 0 0 -32px;
-  animation: die-in .6s cubic-bezier(.2, .8, .3, 1.1) both;
+  animation: die-in .7s cubic-bezier(.3, .7, .4, 1) both;
 }
 .die__body {
   width: 100%; height: 100%; padding: 9px; border-radius: 14px;
@@ -340,12 +340,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   box-shadow: 0 10px 24px #000c, inset 0 -3px 0 #c9a46a;
   display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); place-items: center;
   transform: rotate(var(--rest));
-  animation: die-spin .6s cubic-bezier(.2, .8, .3, 1.1) both;
 }
 .die__pip { width: 10px; height: 10px; border-radius: 50%; }
 .die__pip--on { background: #2a1c08; }
 @keyframes die-in { from { left: var(--from-x); top: var(--from-y); } }
-@keyframes die-spin { from { transform: rotate(var(--spin)) scale(.45); } }
 
 .fx__banner {
   position: absolute; left: 50%; top: calc(50% + 80px); transform: translateX(-50%);
@@ -354,7 +352,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   background: #04070bf2; box-shadow: 0 0 0 1px #f0b35a66, 0 10px 30px #000c;
   white-space: nowrap;
 }
-.fx__banner--delayed { animation: fade-in .3s 1.05s both; }
 .fx__label { font-family: var(--display); font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .fx__value { font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--accent); }
 @keyframes fade-in { from { opacity: 0; } }
@@ -364,14 +361,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   position: absolute; left: 50%; top: 50%;
   width: 120px; height: 120px; margin: -60px 0 0 -60px;
   transform-style: preserve-3d;
-  animation: coin-flip 1s cubic-bezier(.25, .7, .3, 1) both;
 }
 .coin--heads { --end: 1800deg; transform: rotateY(1800deg); }
 .coin--tails { --end: 1980deg; transform: rotateY(1980deg); }
-@keyframes coin-flip {
-  from { transform: translateY(70px) scale(.45) rotateY(0) rotateX(35deg); }
-  to { transform: translateY(0) scale(1) rotateY(var(--end)) rotateX(0); }
-}
 .coin__face {
   position: absolute; inset: 0; border-radius: 50%;
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
@@ -392,7 +384,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   padding: 10px 18px; border-radius: 2px;
   background: #04070bf2; box-shadow: 0 0 0 1px #f0b35ab3, 0 10px 30px #000c;
   color: var(--accent); font-size: 13px; font-weight: 600; text-align: center;
-  animation: fade-in .2s both;
 }
 
 /* ---------- Menu and base picker ---------- */
@@ -483,7 +474,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   inset: 0 auto 0 50%; height: 100%;
   padding: max(16px, env(safe-area-inset-top)) 16px 0;
   gap: 12px;
-  animation: fade-in .15s both;
 }
 .picker__header { display: flex; align-items: center; gap: 8px; }
 .picker__heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -536,6 +526,203 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 }
 .custom-base__url { flex: 1 1 100%; min-width: 0; }
 .custom-base__hp { width: 76px; text-align: center; }
+
+/* ---------- Motion ---------- */
+
+/* Controls give when pressed. */
+.step, .tok, .chip, .button, .hub__button svg { transition: transform .12s ease, background-color .15s ease, color .15s ease, border-color .15s ease; }
+.step:active { transform: scale(.9); }
+.tok:active:not(.tok--off), .chip:active, .button:active { transform: scale(.95); }
+.js-dice:active svg { transform: rotate(-25deg) scale(.85); }
+.js-coin:active svg { transform: rotateY(180deg) scale(.85); }
+
+/* A token or epic action switched on pops into place. */
+.tok--on, .chip--on { animation: token-on .35s cubic-bezier(.2, .8, .3, 1.4); }
+@keyframes token-on { from { transform: scale(.82); box-shadow: 0 0 0 0 #f0b35a00; } 50% { box-shadow: 0 0 18px 2px #f0b35a99; } }
+.tok--pass.tok--on { animation-name: pass-on; }
+@keyframes pass-on { from { transform: scale(.82); } 50% { box-shadow: 0 0 18px 2px #3ddc8499; } }
+
+/* Damage punches up when it rises and settles when it drops; the meter fills along. */
+.card__value { display: inline-block; }
+.card__value--up { animation: damage-up .35s cubic-bezier(.2, .8, .3, 1.3); }
+@keyframes damage-up { from { transform: scale(1.35); color: #ffc1b8; text-shadow: 0 0 26px #ff3b3b, 0 2px 16px #000; } }
+.card__value--down { animation: damage-down .3s ease-out; }
+@keyframes damage-down { from { transform: translateY(-14%) scale(.9); opacity: .4; color: var(--holo); } }
+.card__meter { transition: background-size .3s ease; }
+.card__defeated { animation: stamp .45s cubic-bezier(.2, .8, .3, 1.3) both; }
+@keyframes stamp { from { transform: translateX(-50%) scale(2.4) rotate(-8deg); opacity: 0; } }
+
+/* Flourishes on a seat, inside the card so they face its player. */
+.card__fx { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.fx-seat { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.fx-seat::before, .fx-seat::after { content: ""; position: absolute; pointer-events: none; }
+@keyframes flare { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes lock-on { from { inset: -40px; opacity: 0; } }
+
+/* Blast: a shockwave leaves the claimer… */
+.fx-seat--blast-out { background: radial-gradient(circle, #f0b35a66, transparent 65%); animation: flare .6s ease-out both; }
+.fx-seat--blast-out::before, .fx-seat--blast-out::after {
+  left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+  border: 3px solid var(--accent); box-shadow: 0 0 24px var(--accent), inset 0 0 18px #f0b35a88;
+  animation: shockwave .75s cubic-bezier(.1, .7, .3, 1) both;
+}
+.fx-seat--blast-out::after { border-color: #ffe2b0; animation-delay: .1s; }
+@keyframes shockwave { from { transform: scale(.2); opacity: 1; } to { transform: scale(20); opacity: 0; } }
+/* …and lands on everyone else: a red flash, a shake and the damage floating up. */
+.fx-seat--hit { background: radial-gradient(circle, transparent 25%, #ff3b3b70 100%); animation: flare .7s .15s ease-out both; }
+.fx-seat__float {
+  margin-bottom: 30%;
+  font-family: var(--display); font-weight: 700; font-size: 44px; color: #ff6b6f;
+  text-shadow: 0 0 16px #ff3b3b, 0 2px 8px #000;
+  animation: float-up 1.05s .15s cubic-bezier(.2, .8, .3, 1) both;
+}
+@keyframes float-up {
+  0% { opacity: 0; transform: translateY(12px) scale(.5); }
+  20% { opacity: 1; transform: translateY(0) scale(1.2); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-44px) scale(1); }
+}
+/* Released Blast: the damage goes back, calmly. */
+.fx-seat--heal { background: radial-gradient(circle, transparent 25%, #6fd3ff40 100%); animation: flare .6s ease-out both; }
+.fx-seat--heal .fx-seat__float { color: var(--holo); text-shadow: 0 0 16px #6fd3ff, 0 2px 8px #000; animation-delay: 0s; }
+.seat--hit-a { animation: seat-hit-a .45s .15s both; }
+.seat--hit-b { animation: seat-hit-b .45s .15s both; }
+@keyframes seat-hit-a {
+  0%, 100% { transform: none; }
+  15% { transform: translate(-6px, 2px) rotate(-.6deg); box-shadow: inset 0 0 0 2px #ff6b6f, 0 0 22px #ff3b3b88; }
+  30% { transform: translate(5px, -2px) rotate(.5deg); }
+  45% { transform: translate(-4px, 1px); }
+  60% { transform: translate(3px, 0); }
+  80% { transform: translate(-1px, 0); }
+}
+@keyframes seat-hit-b {
+  0%, 100% { transform: none; }
+  15% { transform: translate(-6px, 2px) rotate(-.6deg); box-shadow: inset 0 0 0 2px #ff6b6f, 0 0 22px #ff3b3b88; }
+  30% { transform: translate(5px, -2px) rotate(.5deg); }
+  45% { transform: translate(-4px, 1px); }
+  60% { transform: translate(3px, 0); }
+  80% { transform: translate(-1px, 0); }
+}
+
+/* Initiative: a gold beam crosses the card and the brackets lock on. */
+.fx-seat--initiative::before {
+  inset: -50%;
+  background: linear-gradient(105deg, transparent 40%, #ffe2a855 46%, #fff3d6cc 50%, #ffe2a855 54%, transparent 60%);
+  animation: beam .85s cubic-bezier(.4, 0, .2, 1) both;
+}
+@keyframes beam { from { transform: translateX(-55%); } to { transform: translateX(55%); } }
+.fx-seat--initiative::after, .seat--chosen::after {
+  inset: 6px;
+  --bracket: linear-gradient(var(--accent), var(--accent));
+  background:
+    var(--bracket) top left / 22px 3px, var(--bracket) top left / 3px 22px,
+    var(--bracket) top right / 22px 3px, var(--bracket) top right / 3px 22px,
+    var(--bracket) bottom left / 22px 3px, var(--bracket) bottom left / 3px 22px,
+    var(--bracket) bottom right / 22px 3px, var(--bracket) bottom right / 3px 22px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 6px var(--accent));
+}
+.fx-seat--initiative::after { animation: lock-on .5s cubic-bezier(.2, .8, .3, 1.2) both, fade-out .4s .8s forwards; }
+
+/* Plan: a holo scan reads the card. */
+.fx-seat--plan::before {
+  left: 0; right: 0; top: -40%; height: 40%;
+  background: linear-gradient(180deg, transparent, #6fd3ff22 70%, #6fd3ffaa 97%, #e6f8ff);
+  box-shadow: 0 2px 14px #6fd3ff;
+  animation: scan .95s cubic-bezier(.4, 0, .2, 1) both;
+}
+@keyframes scan { 85% { opacity: 1; } to { transform: translateY(350%); opacity: 0; } }
+.fx-seat--plan::after {
+  inset: 0;
+  background: repeating-linear-gradient(0deg, #6fd3ff1f 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, #6fd3ff14 0 1px, transparent 1px 26px);
+  animation: flare .95s ease-out both;
+}
+
+/* Pass: a calm green pulse. */
+.fx-seat--pass { box-shadow: inset 0 0 0 2px var(--pass), inset 0 0 48px #3ddc8455; animation: flare .7s ease-out both; }
+
+/* The first player: brackets lock onto the seat the pick stopped on. */
+.seat--chosen::after { animation: lock-on .45s cubic-bezier(.2, .8, .3, 1.3) both; }
+.seat--chosen { animation: chosen .9s ease-in-out .45s 2; }
+@keyframes chosen { 50% { box-shadow: 0 0 0 3px var(--accent), 0 0 40px #f0b35acc; } }
+
+/* A new round: a sweep across the table, and the round number flips over. */
+.regroup { position: absolute; inset: 0; overflow: hidden; }
+.regroup::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -30%; width: 30%;
+  background: linear-gradient(90deg, transparent, #6fd3ff1f 60%, #6fd3ff88 96%, #e6f8ff);
+  animation: sweep 1s cubic-bezier(.4, 0, .2, 1) both;
+}
+@keyframes sweep { 85% { opacity: 1; } to { transform: translateX(433%); opacity: 0; } }
+.hub__round { display: inline-block; animation: round-flip .5s cubic-bezier(.2, .8, .3, 1.3) backwards; }
+@keyframes round-flip { from { transform: perspective(200px) rotateX(90deg); opacity: 0; } }
+
+/* Dice arc in, land with a squash and a ring, and glow once they show their number. */
+.die::before {
+  content: ""; position: absolute; left: 6%; right: 6%; bottom: -12px; height: 16px; border-radius: 50%;
+  background: radial-gradient(#000b, transparent 70%);
+  animation: die-shadow .7s cubic-bezier(.3, .7, .4, 1) both;
+}
+@keyframes die-shadow { 0% { opacity: 0; transform: translateY(26px) scale(.4); } 55% { opacity: .35; transform: translateY(22px) scale(.55); } 75% { opacity: 1; transform: none; } }
+.die::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 20px; border: 2px solid #ffe7b8; pointer-events: none;
+  animation: die-ring .55s .48s ease-out both;
+}
+@keyframes die-ring { 0% { opacity: 0; transform: scale(.8); } 10% { opacity: .9; } 100% { opacity: 0; transform: scale(1.9); } }
+.die__body { animation: die-tumble .7s linear both; transition: box-shadow .3s ease; }
+@keyframes die-tumble {
+  0% { transform: rotate(var(--spin)) scale(.6); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  55% { transform: rotate(calc(var(--rest) - 25deg)) scale(1.3); animation-timing-function: ease-in; }
+  75% { transform: rotate(var(--rest)) scale(1.06, .86); animation-timing-function: ease-out; }
+  88% { transform: rotate(var(--rest)) scale(.98, 1.04); }
+  100% { transform: rotate(var(--rest)) scale(1); }
+}
+.die--settled .die__body { box-shadow: 0 10px 24px #000c, inset 0 -3px 0 #c9a46a, 0 0 0 2px var(--accent), 0 0 24px #f0b35a99; }
+.fx__banner { animation: banner-in .3s cubic-bezier(.2, .8, .3, 1.3) both; }
+.fx__banner--delayed { animation-delay: 1.2s; }
+@keyframes banner-in { from { opacity: 0; transform: translate(-50%, 10px) scale(.9); } }
+
+/* The coin is tossed up, spins, lands with a bounce and a ring, and catches the light. */
+.coin { animation: coin-toss 1.15s both; }
+@keyframes coin-toss {
+  0% { transform: translateY(80px) scale(.5) rotateY(0) rotateX(40deg); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  42% { transform: translateY(-150px) scale(1.25) rotateY(calc(var(--end) * .55)) rotateX(25deg); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  78% { transform: translateY(0) scale(1) rotateY(calc(var(--end) * .97)) rotateX(0); animation-timing-function: ease-out; }
+  88% { transform: translateY(-14px) scale(1.02) rotateY(var(--end)) rotateX(0); animation-timing-function: ease-in; }
+  100% { transform: translateY(0) scale(1) rotateY(var(--end)) rotateX(0); }
+}
+.coin-stage__shadow {
+  position: absolute; left: 50%; top: calc(50% + 68px); width: 110px; height: 18px; margin-left: -55px; border-radius: 50%;
+  background: radial-gradient(#000c, transparent 70%);
+  animation: coin-shadow 1.15s both;
+}
+@keyframes coin-shadow { 0% { opacity: .5; transform: scale(.5); } 42% { opacity: .25; transform: scale(.35); } 78% { opacity: 1; transform: none; } 88% { transform: scale(.9); } }
+.coin-stage__ring {
+  position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+  border: 2px solid #ffe7a6; box-shadow: 0 0 20px var(--accent);
+  animation: coin-ring .6s .9s ease-out both;
+}
+@keyframes coin-ring { 0% { opacity: 0; transform: scale(.9); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(2.2); } }
+.coin__face { overflow: hidden; }
+.coin__face::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 35%, #ffffff90 50%, transparent 65%);
+  animation: glint .7s 1.15s ease-in-out both;
+}
+@keyframes glint { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+
+/* Messages drop in; the menu and the base picker leave the way they came. */
+.toast { animation: toast-in .28s cubic-bezier(.2, .8, .3, 1.2) both; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -14px) scale(.96); } }
+.picker { animation: picker-in .22s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes picker-in { from { opacity: 0; transform: translate(-50%, 18px); } }
+.presence { display: contents; }
+.presence--leaving .sheet-backdrop { animation: fade-out .2s ease-in both; pointer-events: none; }
+.presence--leaving .sheet { animation: sheet-out .2s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+.presence--leaving .picker { animation: picker-out .18s ease-in both; pointer-events: none; }
+@keyframes sheet-out { to { transform: translate(-50%, 60px); opacity: 0; } }
+@keyframes picker-out { to { opacity: 0; transform: translate(-50%, 18px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }

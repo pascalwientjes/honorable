@@ -5,6 +5,7 @@ use std::time::Duration;
 use leptos::prelude::*;
 
 use super::LifeCounter;
+use super::game::Token;
 use crate::i18n::{self, Msg};
 
 const DICE_ON_SCREEN: Duration = Duration::from_millis(6500);
@@ -13,6 +14,8 @@ const DIE_SCRAMBLE_TICK: Duration = Duration::from_millis(95);
 const DIE_SCRAMBLE_TICKS: u32 = 6;
 const PICK_TICK: Duration = Duration::from_millis(85);
 const PICK_MIN_STEPS: usize = 10;
+/// How long a token, Blast or round flourish stays on the page; longer than its longest animation.
+const FLOURISH_ON_SCREEN: Duration = Duration::from_millis(1400);
 /// A tap right after the pick would otherwise clear it before anyone saw it.
 const PICK_LOCK_MS: f64 = 1400.0;
 /// Where dice come to rest, as angles around the centre, so several dice don't stack.
@@ -49,7 +52,25 @@ pub struct Coin {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Highlight {
     pub player: usize,
+    /// The highlight stopped on this player: the pick is made.
+    pub is_settled: bool,
     locked_until: f64,
+}
+
+/// Blast damage on its way from one player to the others, or taken back when the Blast is released.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Blast {
+    pub id: u32,
+    pub from: usize,
+    pub is_released: bool,
+}
+
+/// A player just claimed a token.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Claim {
+    pub id: u32,
+    pub player: usize,
+    pub token: Token,
 }
 
 #[derive(Clone, Copy)]
@@ -58,6 +79,10 @@ pub struct Effects {
     dice: RwSignal<Vec<Die>>,
     coin: RwSignal<Option<Coin>>,
     pub highlight: RwSignal<Option<Highlight>>,
+    pub blast: RwSignal<Option<Blast>>,
+    pub claim: RwSignal<Option<Claim>>,
+    /// A new round started; its number.
+    pub regroup: RwSignal<Option<(u32, u32)>>,
     next_id: StoredValue<u32>,
     is_picking: StoredValue<bool>,
 }
@@ -81,6 +106,9 @@ impl Effects {
             dice: RwSignal::new(Vec::new()),
             coin: RwSignal::new(None),
             highlight: RwSignal::new(None),
+            blast: RwSignal::new(None),
+            claim: RwSignal::new(None),
+            regroup: RwSignal::new(None),
             next_id: StoredValue::new(0),
             is_picking: StoredValue::new(false),
         }
@@ -103,6 +131,34 @@ impl Effects {
             },
             duration,
         );
+    }
+
+    /// Shows `value` for the length of a flourish, unless a newer one replaced it by then.
+    fn flourish<T: Clone + PartialEq + Send + Sync + 'static>(signal: RwSignal<Option<T>>, value: T) {
+        signal.set(Some(value.clone()));
+        set_timeout(
+            move || {
+                if signal.with_untracked(|shown| shown.as_ref() == Some(&value)) {
+                    signal.set(None);
+                }
+            },
+            FLOURISH_ON_SCREEN,
+        );
+    }
+
+    pub fn blast(&self, from: usize, is_released: bool) {
+        let id = self.take_id();
+        Self::flourish(self.blast, Blast { id, from, is_released });
+    }
+
+    pub fn claimed(&self, player: usize, token: Token) {
+        let id = self.take_id();
+        Self::flourish(self.claim, Claim { id, player, token });
+    }
+
+    pub fn new_round(&self, round: u32) {
+        let id = self.take_id();
+        Self::flourish(self.regroup, (id, round));
     }
 
     pub fn clear_highlight(&self) {
@@ -225,6 +281,7 @@ impl Effects {
         let highlight = self.highlight;
         highlight.set(Some(Highlight {
             player: 0,
+            is_settled: false,
             locked_until,
         }));
         let step = Rc::new(Cell::new(0usize));
@@ -237,6 +294,7 @@ impl Effects {
                 let player = if is_done { winner } else { step.get() % count };
                 highlight.set(Some(Highlight {
                     player,
+                    is_settled: is_done,
                     locked_until,
                 }));
                 if is_done {
@@ -313,8 +371,13 @@ pub fn EffectsOverlay() -> impl IntoView {
                             .dice
                             .with(|dice| dice.iter().find(|d| d.id == id).map(|d| d.shown).unwrap_or(1))
                     };
+                    let is_settled = move || {
+                        effects
+                            .dice
+                            .with(|dice| dice.iter().any(|d| d.id == id && d.shown == d.value))
+                    };
                     view! {
-                        <div class="die" style=style>
+                        <div class="die" class:die--settled=is_settled style=style>
                             <div class="die__body">{move || die_face(shown())}</div>
                         </div>
                     }
@@ -342,6 +405,8 @@ pub fn EffectsOverlay() -> impl IntoView {
                         };
                         view! {
                             <div class="coin-stage">
+                                <div class="coin-stage__shadow"></div>
+                                <div class="coin-stage__ring"></div>
                                 <div class=class>
                                     <div class="coin__face coin__face--heads">
                                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -365,6 +430,12 @@ pub fn EffectsOverlay() -> impl IntoView {
                             </div>
                         }
                     })
+            }}
+            {move || {
+                effects
+                    .regroup
+                    .get()
+                    .map(|_| view! { <div class="regroup" aria-hidden="true"></div> })
             }}
             {move || {
                 effects.toast.get().map(|(_, text)| view! { <div class="toast">{text}</div> })

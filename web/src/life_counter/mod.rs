@@ -16,6 +16,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
+use crate::app_bar::{App, AppBar};
 use crate::i18n::{self, Locale, Msg};
 use bases::{Base, SWUAPI_BASES_URL, parse_swuapi_bases};
 use effects::{Effects, EffectsOverlay, Toast};
@@ -316,6 +317,7 @@ pub fn LifeCounterPage() -> impl IntoView {
     let seats = move || 0..state.game.with(|g| g.player_count.get());
 
     view! {
+        <AppBar active=App::LifeCounter locale=Signal::derive(move || state.locale()) class="app-bar--table" />
         <div class=table_class>
             <For each=seats key=|player| *player let:player>
                 <panel::PlayerPanel player=player />

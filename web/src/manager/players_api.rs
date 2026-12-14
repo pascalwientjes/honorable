@@ -105,16 +105,26 @@ pub async fn list() -> Result<Vec<SavedPlayer>, ApiError> {
         .collect())
 }
 
+pub enum RecordError {
+    /// No connection: try again later.
+    Offline,
+    /// The server failed: try again later.
+    Retry,
+    /// The server refused this report (such as a date it won't accept): sending it again won't help.
+    Rejected,
+}
+
 /// Reports the players of a tournament that started on `day` (`YYYY-MM-DD`).
-pub async fn record_played(day: &str, names: &[String]) -> Result<(), ApiError> {
+pub async fn record_played(day: &str, names: &[String]) -> Result<(), RecordError> {
     let request = Request::post(PLAYERS_URL)
         .json(&serde_json::json!({ "played": names, "day": day }))
-        .map_err(|_| ApiError::Server(None))?;
-    let response = request.send().await.map_err(|_| ApiError::Offline)?;
-    if !response.ok() {
-        return Err(error_from(response).await);
+        .map_err(|_| RecordError::Rejected)?;
+    let response = request.send().await.map_err(|_| RecordError::Offline)?;
+    match response.status() {
+        200..=299 => Ok(()),
+        400..=499 => Err(RecordError::Rejected),
+        _ => Err(RecordError::Retry),
     }
-    Ok(())
 }
 
 /// Saves a name and returns it as the database keeps it (an existing name keeps its spelling).

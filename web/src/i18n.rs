@@ -104,6 +104,7 @@ pub enum Msg {
     UseLink,
     ChooseImage,
     Language,
+    BackHome,
 }
 
 pub fn t(locale: Locale, msg: Msg) -> &'static str {
@@ -171,6 +172,7 @@ pub fn t(locale: Locale, msg: Msg) -> &'static str {
             UseLink => "Use link",
             ChooseImage => "Choose image",
             Language => "Language",
+            BackHome => "Back to SWU Arnhem",
         },
         Locale::Nl => match msg {
             TokenInitiative => "Initiative",
@@ -236,6 +238,7 @@ pub fn t(locale: Locale, msg: Msg) -> &'static str {
             UseLink => "Link gebruiken",
             ChooseImage => "Afbeelding kiezen",
             Language => "Taal",
+            BackHome => "Terug naar SWU Arnhem",
         },
     }
 }

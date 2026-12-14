@@ -16,9 +16,10 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::time::Duration;
 
+use crate::app_bar::{App, AppBar};
 use crate::i18n::Locale;
 use persistence::Settings;
-use players_api::{ApiError, SavedPlayer};
+use players_api::{ApiError, RecordError, SavedPlayer};
 use tournament::{AddPlayerError, Tournament};
 
 const TOAST_ON_SCREEN: Duration = Duration::from_millis(2800);
@@ -72,6 +73,8 @@ pub struct Manager {
     pub sheet: RwSignal<Sheet>,
     pub toast: RwSignal<Option<(u32, String)>>,
     next_toast: StoredValue<u32>,
+    /// Whether pending tournaments are being sent to the player database right now.
+    sending: StoredValue<bool>,
 }
 
 fn random_below(limit: usize) -> usize {
@@ -159,11 +162,18 @@ impl Manager {
     /// Counts the tournament that just started for its players: on this device straight away, in the player
     /// database as soon as there is a connection.
     fn record_played(&self) {
-        if self.tournament.with_untracked(|t| t.demo) {
+        // Demo players are never counted; real players checked in next to them are.
+        let names: Vec<String> = self.tournament.with_untracked(|t| {
+            t.players
+                .iter()
+                .filter(|name| !(t.demo && DEMO_PLAYERS.contains(&name.as_str())))
+                .cloned()
+                .collect()
+        });
+        if names.is_empty() {
             return;
         }
         let day = today();
-        let names = self.tournament.with_untracked(|t| t.players.clone());
         self.saved_players
             .update(|saved| players_api::apply_played(saved, &names, &day));
         self.saved_players
@@ -175,35 +185,44 @@ impl Manager {
     }
 
     /// Sends the tournaments waiting to be counted, oldest first; stops at the first that can't be sent.
+    /// One sender at a time in this tab, so a report is not sent twice at once.
     pub fn send_pending_played(&self) {
+        if self.sending.get_value() {
+            return;
+        }
+        self.sending.set_value(true);
         let this = *self;
         spawn_local(async move {
-            loop {
-                let Some(next) = persistence::load_pending_played().into_iter().next() else {
-                    return;
-                };
-                match players_api::record_played(&next.day, &next.names).await {
+            while let Some(next) = persistence::load_pending_played().into_iter().next() {
+                let done = match players_api::record_played(&next.day, &next.names).await {
                     Ok(()) => {
                         this.saved_status.set(SavedStatus::Online);
-                        let mut pending = persistence::load_pending_played();
-                        if pending.first() == Some(&next) {
-                            pending.remove(0);
-                        }
-                        persistence::save_pending_played(&pending);
+                        true
                     }
-                    Err(ApiError::Offline) => {
-                        this.saved_status.set(SavedStatus::Offline);
-                        return;
-                    }
-                    Err(ApiError::Server(message)) => {
+                    Err(RecordError::Rejected) => {
+                        // Sending it again won't help, and it would hold up every later report.
                         leptos::logging::warn!(
-                            "Could not count the tournament of {}: {message:?}",
+                            "The tournament of {} was refused; dropped",
                             next.day
                         );
-                        return;
+                        true
                     }
+                    Err(RecordError::Offline) => {
+                        this.saved_status.set(SavedStatus::Offline);
+                        false
+                    }
+                    Err(RecordError::Retry) => false,
+                };
+                if !done {
+                    break;
                 }
+                let mut pending = persistence::load_pending_played();
+                if let Some(index) = pending.iter().position(|p| *p == next) {
+                    pending.remove(index);
+                }
+                persistence::save_pending_played(&pending);
             }
+            this.sending.set_value(false);
         });
     }
 
@@ -439,6 +458,7 @@ pub fn ManagerPage() -> impl IntoView {
         sheet: RwSignal::new(Sheet::None),
         toast: RwSignal::new(None),
         next_toast: StoredValue::new(0),
+        sending: StoredValue::new(false),
     };
     provide_context(state);
 
@@ -497,6 +517,7 @@ pub fn ManagerPage() -> impl IntoView {
 
     view! {
         <div class="app">
+            <AppBar active=App::Manager locale=Signal::derive(move || state.locale()) />
             <header class="top">
                 <div class="top__row">
                     <div class="top__titles">
@@ -516,7 +537,8 @@ pub fn ManagerPage() -> impl IntoView {
                 <StepRail />
             </header>
 
-            <div class="body">
+            // During setup a laptop shows the check-in list where the standings would be: they are empty then.
+            <div class="body" class:body--setup=move || step.get() == Step::Setup>
                 <main class="main">
                     {move || match step.get() {
                         Step::Setup => view! { <setup::SetupView /> }.into_any(),

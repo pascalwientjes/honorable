@@ -118,10 +118,25 @@ pub fn CheckInList() -> impl IntoView {
             .with(|saved| tournament.with(|t| rows(saved, &t.players, &q)))
     });
     let count = move || tournament.with(|t| t.players.len());
-    let close = move || {
-        query.set(String::new());
-        state.sheet.set(Sheet::None);
-    };
+    let close = move || state.sheet.set(Sheet::None);
+    // However the sheet closes (Close, Done, Escape, the backdrop), the search starts empty next time.
+    Effect::new(move |_| {
+        if !is_open() {
+            query.set(String::new());
+        }
+    });
+    // Turned or resized into the laptop layout, the list is a column, not a dialog any more.
+    let resize = window_event_listener(leptos::ev::resize, move |_| {
+        let wide = window()
+            .match_media("(min-width: 960px)")
+            .ok()
+            .flatten()
+            .is_some_and(|m| m.matches());
+        if wide && state.sheet.get_untracked() == Sheet::CheckIn {
+            state.sheet.set(Sheet::None);
+        }
+    });
+    on_cleanup(move || resize.remove());
     let add_new = move || {
         if let Some(name) = rows.with_untracked(|r| r.new_name.clone()) {
             state.add_typed_player(&name, move || query.set(String::new()));
@@ -136,11 +151,12 @@ pub fn CheckInList() -> impl IntoView {
                 r.new_name.is_some(),
             )
         });
-        if has_new {
-            add_new();
-        } else if let Some(name) = single {
+        // One match wins over adding a new name, so a typo doesn't end up in the shared list.
+        if let Some(name) = single {
             state.toggle_player(&name);
             query.set(String::new());
+        } else if has_new {
+            add_new();
         }
     };
     let count_line = move || {
@@ -203,7 +219,7 @@ pub fn CheckInList() -> impl IntoView {
                 <Show when=move || rows.with(|r| !r.last_time.is_empty())>
                     <h3 class="label checkin__group">{move || state.pick("Played last time", "Speelden vorige keer")}</h3>
                     <ul class="checkin__rows">
-                        <For each=move || rows.with(|r| r.last_time.clone()) key=|p| p.name.clone() let:player>
+                        <For each=move || rows.with(|r| r.last_time.clone()) key=|p| (p.name.clone(), p.played) let:player>
                             <li><PlayerRow player=player /></li>
                         </For>
                     </ul>
@@ -216,7 +232,7 @@ pub fn CheckInList() -> impl IntoView {
                         }}
                     </h3>
                     <ul class="checkin__rows">
-                        <For each=move || rows.with(|r| r.others.clone()) key=|p| p.name.clone() let:player>
+                        <For each=move || rows.with(|r| r.others.clone()) key=|p| (p.name.clone(), p.played) let:player>
                             <li><PlayerRow player=player /></li>
                         </For>
                     </ul>

@@ -212,7 +212,7 @@ impl Tournament {
 
     pub fn remove_player(&mut self, name: &str) {
         if !self.has_started() {
-            self.players.retain(|player| player != name);
+            self.players.retain(|player| !same_name(player, name));
         }
     }
 
@@ -658,6 +658,13 @@ mod tests {
         let prizes = tournament.prizes();
         assert!(prizes.iter().all(|p| p.is_tied && p.rank == 1));
         assert_eq!(tournament.prizes(), prizes);
+    }
+
+    #[test]
+    fn a_player_is_removed_whatever_the_case_of_the_name() {
+        let mut tournament = with_players(&["Captain Rex", "B", "C"]);
+        tournament.remove_player("captain rex");
+        assert!(!tournament.has_player("Captain Rex"));
     }
 
     #[test]

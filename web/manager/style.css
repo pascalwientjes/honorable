@@ -285,12 +285,13 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
   .setup { grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto 1fr; height: 100%; min-height: 0; }
   .checkin-open, .checkin__close, .checkin__done, .backdrop--checkin { display: none; }
   .checkin, .checkin--open {
-    grid-column: 2; grid-row: 1 / span 3; position: static; transform: none; animation: none;
+    grid-column: 2; grid-row: 1 / -1; position: static; transform: none; animation: none;
     width: auto; max-width: none; min-height: 0; max-height: 100%; box-shadow: none;
     padding: 18px 16px 16px; border-radius: 20px; border: 1px solid #ffffff14; background: var(--surface);
     display: flex; flex-direction: column; gap: 12px;
   }
   .checkin__title { font-size: 20px; }
+  .body--setup .aside { display: none; }
   .tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toast { bottom: 100px; }
 }

@@ -17,6 +17,7 @@ use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
 use crate::app_bar::{App, AppBar};
+use crate::motion::Presence;
 use crate::i18n::{self, Locale, Msg};
 use bases::{Base, SWUAPI_BASES_URL, parse_swuapi_bases};
 use effects::{Effects, EffectsOverlay, Toast};
@@ -93,6 +94,16 @@ impl LifeCounter {
     pub fn claim_token(&self, player: usize, token: Token) {
         let mut outcome = ClaimOutcome::Rejected;
         self.game.update(|g| outcome = g.claim_token(player, token));
+        match outcome {
+            ClaimOutcome::Claimed | ClaimOutcome::ClaimedAndRoundReady => {
+                self.effects.claimed(player, token);
+                if token == Token::Blast {
+                    self.effects.blast(player, false);
+                }
+            }
+            ClaimOutcome::Released if token == Token::Blast => self.effects.blast(player, true),
+            _ => {}
+        }
         if token == Token::Blast
             && outcome != ClaimOutcome::Rejected
             && outcome != ClaimOutcome::Released
@@ -121,6 +132,7 @@ impl LifeCounter {
     pub fn complete_round(&self) {
         self.game.update(Game::complete_round);
         let round = self.game.with(|g| g.round);
+        self.effects.new_round(round);
         self.effects
             .show_toast(i18n::regroup_started(self.locale(), round), Toast::SHORT);
     }
@@ -310,6 +322,11 @@ pub fn LifeCounterPage() -> impl IntoView {
         visibility.remove();
     });
 
+    let picker_seat = Memo::new(move |last: Option<&Option<usize>>| match state.overlay.get() {
+        Overlay::BasePicker(player) => Some(player),
+        _ => last.copied().flatten(),
+    });
+
     let table_class = move || {
         let count = state.game.with(|g| g.player_count.get());
         format!("table table--{count}p")
@@ -325,10 +342,12 @@ pub fn LifeCounterPage() -> impl IntoView {
             <hub::Hub />
         </div>
         <EffectsOverlay />
-        {move || match state.overlay.get() {
-            Overlay::None => ().into_any(),
-            Overlay::Menu => view! { <menu::Menu /> }.into_any(),
-            Overlay::BasePicker(player) => view! { <base_picker::BasePicker player=player /> }.into_any(),
-        }}
+        <Presence when=Signal::derive(move || state.overlay.get() == Overlay::Menu)>
+            <menu::Menu />
+        </Presence>
+        // The picker of the seat last opened stays while it animates out.
+        <Presence when=Signal::derive(move || matches!(state.overlay.get(), Overlay::BasePicker(_)))>
+            {move || picker_seat.get().map(|player| view! { <base_picker::BasePicker player=player /> })}
+        </Presence>
     }
 }

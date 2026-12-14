@@ -57,7 +57,10 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
         };
         match hit() {
             Some(blast) if !blast.is_released => {
-                format!("{picked} seat--hit-{}", if blast.id % 2 == 0 { "a" } else { "b" })
+                format!(
+                    "{picked} seat--hit-{}",
+                    if blast.id % 2 == 0 { "a" } else { "b" }
+                )
             }
             _ => picked.to_string(),
         }
@@ -93,14 +96,16 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
             }
             .into_any(),
         });
-        let claim_view = claim.filter(|c| c.player == player && c.token != Token::Blast).map(|c| {
-            let class = match c.token {
-                Token::Initiative => "fx-seat fx-seat--initiative",
-                Token::Plan => "fx-seat fx-seat--plan",
-                _ => "fx-seat fx-seat--pass",
-            };
-            view! { <div class=class></div> }
-        });
+        let claim_view = claim
+            .filter(|c| c.player == player && c.token != Token::Blast)
+            .map(|c| {
+                let class = match c.token {
+                    Token::Initiative => "fx-seat fx-seat--initiative",
+                    Token::Plan => "fx-seat fx-seat--plan",
+                    _ => "fx-seat fx-seat--pass",
+                };
+                view! { <div class=class></div> }
+            });
         (blast_view, claim_view)
     };
     let card_class = move || match rotation().is_sideways() {

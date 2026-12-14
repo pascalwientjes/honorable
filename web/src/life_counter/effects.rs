@@ -134,7 +134,10 @@ impl Effects {
     }
 
     /// Shows `value` for the length of a flourish, unless a newer one replaced it by then.
-    fn flourish<T: Clone + PartialEq + Send + Sync + 'static>(signal: RwSignal<Option<T>>, value: T) {
+    fn flourish<T: Clone + PartialEq + Send + Sync + 'static>(
+        signal: RwSignal<Option<T>>,
+        value: T,
+    ) {
         signal.set(Some(value.clone()));
         set_timeout(
             move || {
@@ -148,7 +151,14 @@ impl Effects {
 
     pub fn blast(&self, from: usize, is_released: bool) {
         let id = self.take_id();
-        Self::flourish(self.blast, Blast { id, from, is_released });
+        Self::flourish(
+            self.blast,
+            Blast {
+                id,
+                from,
+                is_released,
+            },
+        );
     }
 
     pub fn claimed(&self, player: usize, token: Token) {

@@ -107,8 +107,17 @@ pub fn day_title(locale: Locale, day: Day) -> String {
     )
 }
 
-pub fn title(locale: Locale, kind: Kind) -> &'static str {
-    match (kind, locale) {
+pub fn title(locale: Locale, event: &Event) -> &'static str {
+    match (event.detail, locale) {
+        (Detail::FreeTwinSuns, Locale::En) => return "Free Twin Suns Tournament",
+        (Detail::FreeTwinSuns, Locale::Nl) => return "Gratis Twin Suns-toernooi",
+        (Detail::LegacyRelease, Locale::En) => return "Legacy of Skywalker Release",
+        (Detail::LegacyRelease, Locale::Nl) => return "Release Legacy of Skywalker",
+        (Detail::LegacyPrerelease { .. }, Locale::En) => return "Legacy of Skywalker Prerelease",
+        (Detail::LegacyPrerelease { .. }, Locale::Nl) => return "Prerelease Legacy of Skywalker",
+        _ => {}
+    }
+    match (event.kind, locale) {
         (Kind::TwinSuns, Locale::En) => "Twin Suns Tournament",
         (Kind::TwinSuns, Locale::Nl) => "Twin Suns-toernooi",
         (Kind::Premier, Locale::En) => "Premier Tournament",
@@ -119,6 +128,7 @@ pub fn title(locale: Locale, kind: Kind) -> &'static str {
         (Kind::Regional, Locale::Nl) => "Regional Championship Utrecht",
         (Kind::Release, Locale::En) => "Unlimited: Icons 2026 Release",
         (Kind::Release, Locale::Nl) => "Release Unlimited: Icons 2026",
+        (Kind::Prerelease, _) => "Prerelease",
     }
 }
 
@@ -130,6 +140,7 @@ pub fn short_title(locale: Locale, kind: Kind) -> &'static str {
         (Kind::Draft, _) => "Draft",
         (Kind::Regional, _) => "Regional",
         (Kind::Release, _) => "Release",
+        (Kind::Prerelease, _) => "Prerelease",
     }
 }
 
@@ -145,8 +156,8 @@ pub fn group_label(locale: Locale, group: Group) -> &'static str {
 
 pub fn kind_label(locale: Locale, kind: Kind) -> &'static str {
     match (kind, locale) {
-        (Kind::Regional | Kind::Release, Locale::En) => "Special event",
-        (Kind::Regional | Kind::Release, Locale::Nl) => "Speciaal evenement",
+        (Kind::Regional | Kind::Release | Kind::Prerelease, Locale::En) => "Special event",
+        (Kind::Regional | Kind::Release | Kind::Prerelease, Locale::Nl) => "Speciaal evenement",
         (kind, locale) => short_title(locale, kind),
     }
 }
@@ -184,6 +195,37 @@ pub fn description(locale: Locale, event: &Event) -> String {
         (Detail::IconsRelease, Locale::Nl) => {
             "Release van de Star Wars Unlimited-set Icons 2026".into()
         }
+        (Detail::FreeTwinSuns, Locale::En) => {
+            "Free entry: a thank-you to the community for collecting the empty cans".into()
+        }
+        (Detail::FreeTwinSuns, Locale::Nl) => {
+            "Gratis deelname: een bedankje aan de community voor het sparen van de lege blikjes"
+                .into()
+        }
+        (Detail::LegacyRelease, Locale::En) => {
+            "Star Wars Unlimited Legacy of Skywalker set release".into()
+        }
+        (Detail::LegacyRelease, Locale::Nl) => {
+            "Release van de Star Wars Unlimited-set Legacy of Skywalker".into()
+        }
+        (Detail::LegacyPrerelease { confirmed }, Locale::En) => format!(
+            "Legacy of Skywalker prerelease at {}{}",
+            event.venue.info().name,
+            if confirmed {
+                ""
+            } else {
+                " · date not confirmed yet"
+            }
+        ),
+        (Detail::LegacyPrerelease { confirmed }, Locale::Nl) => format!(
+            "Prerelease van Legacy of Skywalker bij {}{}",
+            event.venue.info().name,
+            if confirmed {
+                ""
+            } else {
+                " · datum nog niet bevestigd"
+            }
+        ),
     }
 }
 
@@ -202,8 +244,20 @@ pub fn repeat(locale: Locale, event: &Event) -> &'static str {
         }
         (Detail::RegionalDay(_), Locale::En) => "Three days, 30 October to 1 November",
         (Detail::RegionalDay(_), Locale::Nl) => "Drie dagen, 30 oktober tot en met 1 november",
-        (Detail::IconsRelease, Locale::En) => "Once",
-        (Detail::IconsRelease, Locale::Nl) => "Eenmalig",
+        (
+            Detail::IconsRelease
+            | Detail::FreeTwinSuns
+            | Detail::LegacyRelease
+            | Detail::LegacyPrerelease { .. },
+            Locale::En,
+        ) => "Once",
+        (
+            Detail::IconsRelease
+            | Detail::FreeTwinSuns
+            | Detail::LegacyRelease
+            | Detail::LegacyPrerelease { .. },
+            Locale::Nl,
+        ) => "Eenmalig",
     }
 }
 

@@ -113,8 +113,14 @@ pub fn title(locale: Locale, event: &Event) -> &'static str {
         (Detail::FreeTwinSuns, Locale::Nl) => return "Gratis Twin Suns-toernooi",
         (Detail::LegacyRelease, Locale::En) => return "Legacy of Skywalker Release",
         (Detail::LegacyRelease, Locale::Nl) => return "Release Legacy of Skywalker",
-        (Detail::LegacyPrerelease { .. }, Locale::En) => return "Legacy of Skywalker Prerelease",
-        (Detail::LegacyPrerelease { .. }, Locale::Nl) => return "Prerelease Legacy of Skywalker",
+        (
+            Detail::LegacyPrereleaseGamerzParadize | Detail::LegacyPrereleaseSpelkwartier,
+            Locale::En,
+        ) => return "Legacy of Skywalker Prerelease",
+        (
+            Detail::LegacyPrereleaseGamerzParadize | Detail::LegacyPrereleaseSpelkwartier,
+            Locale::Nl,
+        ) => return "Prerelease Legacy of Skywalker",
         _ => {}
     }
     match (event.kind, locale) {
@@ -208,24 +214,18 @@ pub fn description(locale: Locale, event: &Event) -> String {
         (Detail::LegacyRelease, Locale::Nl) => {
             "Release van de Star Wars Unlimited-set Legacy of Skywalker".into()
         }
-        (Detail::LegacyPrerelease { confirmed }, Locale::En) => format!(
-            "Legacy of Skywalker prerelease at {}{}",
-            event.venue.info().name,
-            if confirmed {
-                ""
-            } else {
-                " · date not confirmed yet"
-            }
-        ),
-        (Detail::LegacyPrerelease { confirmed }, Locale::Nl) => format!(
-            "Prerelease van Legacy of Skywalker bij {}{}",
-            event.venue.info().name,
-            if confirmed {
-                ""
-            } else {
-                " · datum nog niet bevestigd"
-            }
-        ),
+        (Detail::LegacyPrereleaseGamerzParadize, Locale::En) => {
+            "Legacy of Skywalker prerelease · registration 18:00, deckbuilding 18:30, tournament 19:00".into()
+        }
+        (Detail::LegacyPrereleaseGamerzParadize, Locale::Nl) => {
+            "Prerelease van Legacy of Skywalker · inschrijven 18:00, decks bouwen 18:30, toernooi 19:00".into()
+        }
+        (Detail::LegacyPrereleaseSpelkwartier, Locale::En) => {
+            "Legacy of Skywalker prerelease · date not confirmed yet".into()
+        }
+        (Detail::LegacyPrereleaseSpelkwartier, Locale::Nl) => {
+            "Prerelease van Legacy of Skywalker · datum nog niet bevestigd".into()
+        }
     }
 }
 
@@ -248,14 +248,16 @@ pub fn repeat(locale: Locale, event: &Event) -> &'static str {
             Detail::IconsRelease
             | Detail::FreeTwinSuns
             | Detail::LegacyRelease
-            | Detail::LegacyPrerelease { .. },
+            | Detail::LegacyPrereleaseGamerzParadize
+            | Detail::LegacyPrereleaseSpelkwartier,
             Locale::En,
         ) => "Once",
         (
             Detail::IconsRelease
             | Detail::FreeTwinSuns
             | Detail::LegacyRelease
-            | Detail::LegacyPrerelease { .. },
+            | Detail::LegacyPrereleaseGamerzParadize
+            | Detail::LegacyPrereleaseSpelkwartier,
             Locale::Nl,
         ) => "Eenmalig",
     }

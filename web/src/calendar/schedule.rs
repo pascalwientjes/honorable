@@ -199,10 +199,9 @@ pub enum Detail {
     /// Free entry, as a thank-you to the community for collecting the empty cans.
     FreeTwinSuns,
     LegacyRelease,
-    /// `confirmed` is false while the store has not announced the date yet.
-    LegacyPrerelease {
-        confirmed: bool,
-    },
+    LegacyPrereleaseGamerzParadize,
+    /// Its date is not announced by the store yet.
+    LegacyPrereleaseSpelkwartier,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -351,13 +350,25 @@ fn one_off_events(year: i32) -> Vec<(Option<&'static str>, Event)> {
         )],
         2027 => vec![
             (
+                Some("premier-2027-02-05"),
+                Event {
+                    id: "legacy-prerelease-gamerzparadize-2027-02-05".into(),
+                    day: Day::new(2027, 2, 5),
+                    kind: Kind::Prerelease,
+                    venue: Venue::GamerzParadize,
+                    detail: Detail::LegacyPrereleaseGamerzParadize,
+                    time: Some(("18:00", "22:00")),
+                    url: Some("https://www.facebook.com/events/1715521903539502"),
+                },
+            ),
+            (
                 Some("spelkwartier-2027-02-10"),
                 Event {
                     id: "legacy-prerelease-spelkwartier-2027-02-10".into(),
                     day: Day::new(2027, 2, 10),
                     kind: Kind::Prerelease,
                     venue: Venue::Spelkwartier,
-                    detail: Detail::LegacyPrerelease { confirmed: false },
+                    detail: Detail::LegacyPrereleaseSpelkwartier,
                     time: Some(("18:30", "22:30")),
                     url: Some("https://spelkwartier.nl/"),
                 },
@@ -512,9 +523,28 @@ mod tests {
         );
         let event = find("legacy-prerelease-spelkwartier-2027-02-10");
         assert_eq!(event.venue, Venue::Spelkwartier);
-        assert_eq!(event.detail, Detail::LegacyPrerelease { confirmed: false });
+        assert_eq!(event.detail, Detail::LegacyPrereleaseSpelkwartier);
         assert_eq!(event.time, Some(("18:30", "22:30")));
         assert_eq!(event.kind.group(), Group::Special);
+    }
+
+    #[test]
+    fn the_gamerzparadize_prerelease_replaces_the_premier_of_5_february() {
+        assert_eq!(
+            on(2027, 2, 5),
+            vec![(
+                "legacy-prerelease-gamerzparadize-2027-02-05".into(),
+                Kind::Prerelease
+            )]
+        );
+        let event = find("legacy-prerelease-gamerzparadize-2027-02-05");
+        assert_eq!(event.venue, Venue::GamerzParadize);
+        assert_eq!(event.detail, Detail::LegacyPrereleaseGamerzParadize);
+        assert_eq!(event.time, Some(("18:00", "22:00")));
+        assert_eq!(
+            event.url,
+            Some("https://www.facebook.com/events/1715521903539502")
+        );
     }
 
     #[test]

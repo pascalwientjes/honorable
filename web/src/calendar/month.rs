@@ -37,7 +37,10 @@ pub fn MonthView() -> impl IntoView {
             })
             .collect::<Vec<_>>()
     });
+    // Which way the last month change went, so the new days slide in from that side.
+    let direction = RwSignal::new("");
     let move_month = move |months: i32| {
+        direction.set(if months < 0 { "back" } else { "forward" });
         state.month.update(|m| *m = m.month_start(months));
         let month = state.month.get_untracked();
         // On a phone the day below the grid follows the month: today when it's this month, else the first.
@@ -67,7 +70,7 @@ pub fn MonthView() -> impl IntoView {
             <div class="month__weekdays" aria-hidden="true">
                 {WEEK.map(|weekday| view! { <span class="label">{move || text::weekday_short(state.locale(), weekday)}</span> })}
             </div>
-            <div class="month__grid">
+            <div class="month__grid" data-direction=direction>
                 <For each=move || cells.get() key=|cell| (cell.day, cell.events.iter().map(|e| e.id.clone()).collect::<Vec<_>>()) let:cell>
                     <MonthCell cell=cell />
                 </For>

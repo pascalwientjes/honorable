@@ -275,6 +275,50 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes sheet-in { from { transform: translate(-50%, 40px); opacity: 0; } }
 
+/* ---------- Motion ---------- */
+
+/* Between the Events and Tournament tabs the page crossfades while the app bar stays put (browsers that can). */
+@view-transition { navigation: auto; }
+.app-bar { view-transition-name: app-bar; }
+::view-transition-old(root) { animation: .18s ease-in both fade-out; }
+::view-transition-new(root) { animation: .24s cubic-bezier(.2, .8, .3, 1) both view-in; }
+
+/* A pressed control gives a little, as in a native app. */
+.button, .primary, .icon-button, .segmented__option, .filter, .rail__step, .event-row, .next-up, .pick, .player-row,
+.points__option, .standings-bar, .chip, .cell, .app-bar__tab {
+  transition: transform .12s ease, background-color .18s ease, border-color .18s ease, color .18s ease, opacity .18s ease;
+}
+:is(.button, .primary, .icon-button, .segmented__option, .filter, .rail__step, .event-row, .next-up, .pick, .player-row,
+.points__option, .standings-bar, .chip, button.cell):active:not(:disabled) { transform: scale(.97); }
+.pick__box, .player-row__box { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+
+/* Sheets leave the way they came; `Presence` keeps them on the page for this long. */
+.presence { display: contents; }
+.presence--leaving .backdrop { animation: fade-out .2s ease-in both; pointer-events: none; }
+.presence--leaving .sheet { animation: sheet-out .2s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes sheet-out { to { transform: translate(-50%, 60px); opacity: 0; } }
+@keyframes view-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes slide-forward { from { opacity: 0; transform: translateX(24px); } }
+@keyframes slide-back { from { opacity: 0; transform: translateX(-24px); } }
+.toast--shown { animation: toast-in .28s cubic-bezier(.2, .8, .3, 1.2) both; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } }
+/* A new step slides in from the side the step rail moved to. */
+.main[data-direction="forward"] > * { animation: slide-forward .28s cubic-bezier(.2, .8, .3, 1) backwards; }
+.main[data-direction="back"] > * { animation: slide-back .28s cubic-bezier(.2, .8, .3, 1) backwards; }
+/* Steps slide sideways inside the main column without a sideways scrollbar. */
+.main { overflow-x: hidden; }
+/* On a phone the check-in list stays a sheet while it leaves. */
+@media (max-width: 959px) {
+  .checkin--leaving:not(.checkin--open) {
+    position: fixed; z-index: 31; left: 50%; bottom: 0; top: max(40px, env(safe-area-inset-top)); transform: translateX(-50%);
+    width: 100%; max-width: 480px; padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+    border-radius: 6px 6px 0 0; background: var(--surface); box-shadow: inset 0 1px 0 #6fd3ff55, 0 -10px 40px #000a;
+    display: flex; flex-direction: column; gap: 12px; pointer-events: none;
+    animation: sheet-out .2s cubic-bezier(.4, 0, 1, 1) both;
+  }
+}
+
 /* ---------- Laptop and desktop: standings beside the step ---------- */
 
 @media (min-width: 960px) {
@@ -306,5 +350,6 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

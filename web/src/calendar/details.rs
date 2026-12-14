@@ -7,10 +7,14 @@ use super::{Calendar, keep_focus, text};
 #[component]
 pub fn EventDetails() -> impl IntoView {
     let state = expect_context::<Calendar>();
+    // The last open event stays while the sheet animates out, so the sheet doesn't empty as it leaves.
+    let shown = Memo::new(move |last: Option<&Option<_>>| {
+        state.open_event().or_else(|| last.cloned().flatten())
+    });
     view! {
         {move || {
-            state
-                .open_event()
+            shown
+                .get()
                 .map(|event| {
                     let locale = state.locale();
                     let venue = event.venue.info();

@@ -8,6 +8,7 @@ use super::players_api::SavedPlayer;
 use super::tournament::{MIN_PLAYERS, clean_name};
 use super::{Manager, SavedStatus, Sheet};
 use crate::i18n::Locale;
+use crate::motion::Presence;
 
 /// The rows of the list for a search: last time's players, everyone else, and whether the search is a new name.
 #[derive(Debug, PartialEq, Eq)]
@@ -119,6 +120,25 @@ pub fn CheckInList() -> impl IntoView {
     });
     let count = move || tournament.with(|t| t.players.len());
     let close = move || state.sheet.set(Sheet::None);
+    // The list stays a sheet while it animates out after closing (the same time as `Presence` takes).
+    let leaving = RwSignal::new(false);
+    Effect::new(move |was_open: Option<bool>| {
+        let open = is_open();
+        if open {
+            leaving.set(false);
+        } else if was_open == Some(true) {
+            leaving.set(true);
+            set_timeout(
+                move || {
+                    if state.sheet.get_untracked() != Sheet::CheckIn {
+                        leaving.set(false);
+                    }
+                },
+                std::time::Duration::from_millis(200),
+            );
+        }
+        open
+    });
     // However the sheet closes (Close, Done, Escape, the backdrop), the search starts empty next time.
     Effect::new(move |_| {
         if !is_open() {
@@ -180,12 +200,13 @@ pub fn CheckInList() -> impl IntoView {
     };
 
     view! {
-        <Show when=is_open>
+        <Presence when=Signal::derive(is_open)>
             <div class="backdrop backdrop--checkin" on:click=move |_| close()></div>
-        </Show>
+        </Presence>
         <section
             class="checkin"
             class:checkin--open=is_open
+            class:checkin--leaving=move || leaving.get()
             role=move || is_open().then_some("dialog")
             aria-modal=move || is_open().then_some("true")
             aria-labelledby="checkin-title"

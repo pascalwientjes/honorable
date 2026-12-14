@@ -17,6 +17,7 @@ use wasm_bindgen::JsCast;
 
 use crate::app_bar::{App, AppBar};
 use crate::i18n::Locale;
+use crate::motion::Presence;
 use schedule::{Day, Event, Group};
 
 const SETTINGS_KEY: &str = "twin_suns.calendar.settings.v1";
@@ -342,16 +343,16 @@ pub fn CalendarPage() -> impl IntoView {
                 </Show>
             </div>
 
-            <Show when=move || !state.wide.get() && state.open.with(Option::is_some)>
+            <Presence when=Signal::derive(move || !state.wide.get() && state.open.with(Option::is_some))>
                 <div class="backdrop" on:click=move |_| state.open.set(None)></div>
                 <section class="sheet" role="dialog" aria-modal="true" aria-label=move || state.pick("Event details", "Details van het evenement")>
                     <div class="sheet__grabber" aria-hidden="true"></div>
                     <details::EventDetails />
                 </section>
-            </Show>
-            <Show when=move || state.export_open.get()>
+            </Presence>
+            <Presence when=state.export_open>
                 <export::ExportSheet />
-            </Show>
+            </Presence>
             // Always mounted: screen readers announce a change in a live region, not a region added with its text.
             <div class="toast" class:toast--shown=move || state.toast.with(Option::is_some) role="status">
                 {move || state.toast.get().map(|(_, message)| message)}

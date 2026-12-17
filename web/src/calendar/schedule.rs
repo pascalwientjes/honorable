@@ -224,6 +224,11 @@ impl Event {
 }
 
 const EVENING: Option<(&str, &str)> = Some(("19:00", "23:00"));
+const HOLIDAY_CLOSURES: [Day; 3] = [
+    Day::new(2026, 12, 25),
+    Day::new(2026, 12, 26),
+    Day::new(2027, 1, 1),
+];
 
 fn weekdays_of_month(year: i32, month: u32, weekday: u32) -> Vec<Day> {
     let first = Day::new(year, month, 1);
@@ -325,6 +330,7 @@ pub fn year_events(year: i32) -> Vec<Event> {
         events.push(event);
     }
 
+    events.retain(|event| !HOLIDAY_CLOSURES.contains(&event.day));
     events.sort_by(|a, b| {
         a.day
             .cmp(&b.day)
@@ -422,7 +428,6 @@ mod tests {
 
     #[test]
     fn second_and_fourth_friday_are_twin_suns_the_others_premier() {
-        // December 2026: Fridays 4, 11, 18, 25.
         assert_eq!(
             on(2026, 12, 4),
             vec![("premier-2026-12-04".into(), Kind::Premier)]
@@ -439,9 +444,16 @@ mod tests {
             1
         );
         assert_eq!(
-            on(2026, 12, 25),
-            vec![("twin-suns-2026-12-25".into(), Kind::TwinSuns)]
+            on(2026, 11, 27),
+            vec![("twin-suns-2026-11-27".into(), Kind::TwinSuns)]
         );
+    }
+
+    #[test]
+    fn the_calendar_has_no_events_on_the_2026_2027_holiday_closures() {
+        assert!(on(2026, 12, 25).is_empty());
+        assert!(on(2026, 12, 26).is_empty());
+        assert!(on(2027, 1, 1).is_empty());
     }
 
     #[test]
@@ -548,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn a_year_has_every_wednesday_and_friday_once() {
+    fn the_2027_schedule_skips_new_years_day() {
         let events = year_events(2027);
         let wednesdays = events
             .iter()
@@ -559,7 +571,7 @@ mod tests {
             .filter(|e| e.venue == Venue::GamerzParadize)
             .count();
         assert_eq!(wednesdays, 52);
-        assert_eq!(fridays, 53);
+        assert_eq!(fridays, 52);
         assert!(events.windows(2).all(|w| w[0].day <= w[1].day));
     }
 }

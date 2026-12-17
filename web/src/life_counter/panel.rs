@@ -182,15 +182,24 @@ pub fn PlayerPanel(player: usize) -> impl IntoView {
                         >
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h22"></path></svg>
                         </button>
-                        <div class="card__damage">
-                            <span class="card__number" class:card__number--defeated=is_defeated>
-                                {move || {
-                                    let (value, direction) = damage_change.get();
-                                    view! { <span class=format!("card__value card__value--{direction}")>{value}</span> }
-                                }}
+                        <button
+                            type="button"
+                            class="card__inspect"
+                            aria-haspopup="dialog"
+                            aria-label=move || format!("{}. {} {}", state.t(Msg::ViewBase), damage(), state.t(Msg::Damage))
+                            disabled=move || base.with(Option::is_none)
+                            on:click=move |_| state.overlay.set(Overlay::BaseDetails(player))
+                        >
+                            <span class="card__damage">
+                                <span class="card__number" class:card__number--defeated=is_defeated>
+                                    {move || {
+                                        let (value, direction) = damage_change.get();
+                                        view! { <span class=format!("card__value card__value--{direction}")>{value}</span> }
+                                    }}
+                                </span>
+                                {move || hp().map(|hp| view! { <span class="card__hp">"/ "{hp}</span> })}
                             </span>
-                            {move || hp().map(|hp| view! { <span class="card__hp">"/ "{hp}</span> })}
-                        </div>
+                        </button>
                         <button
                             class="step"
                             aria-label=move || state.t(Msg::AddDamage)

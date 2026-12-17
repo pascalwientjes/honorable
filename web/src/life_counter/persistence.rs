@@ -189,6 +189,8 @@ fn parse_legacy_custom_bases(json: &str) -> Vec<Base> {
             hp: base.hp.unwrap_or(DEFAULT_BASE_HP),
             image_url: base.custom_img,
             source: BaseSource::Custom,
+            api_uuid: None,
+            effects: None,
         })
         .collect()
 }
@@ -203,6 +205,8 @@ pub fn new_custom_base(id: String, name: String, hp: u32, image_url: String) -> 
         hp,
         image_url: Some(image_url),
         source: BaseSource::Custom,
+        api_uuid: None,
+        effects: None,
     }
 }
 

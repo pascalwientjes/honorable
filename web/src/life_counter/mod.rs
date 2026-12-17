@@ -1,3 +1,4 @@
+mod base_details;
 mod base_picker;
 pub mod bases;
 mod card_art;
@@ -34,6 +35,7 @@ pub enum Overlay {
     None,
     Menu,
     BasePicker(usize),
+    BaseDetails(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -344,6 +346,13 @@ pub fn LifeCounterPage() -> impl IntoView {
             <hub::Hub />
         </div>
         <EffectsOverlay />
+        {move || match state.overlay.get() {
+            Overlay::BaseDetails(player) => untrack(|| state.base_for(player)).map(|base| {
+                let rotation = state.game.with_untracked(|g| g.players[player].rotation);
+                view! { <base_details::BaseDetails base=base initial_rotation=rotation /> }
+            }),
+            _ => None,
+        }}
         <Presence when=Signal::derive(move || state.overlay.get() == Overlay::Menu)>
             <menu::Menu />
         </Presence>

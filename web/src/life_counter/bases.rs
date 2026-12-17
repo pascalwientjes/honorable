@@ -53,6 +53,10 @@ pub struct Base {
     pub hp: u32,
     pub image_url: Option<String>,
     pub source: BaseSource,
+    #[serde(default)]
+    pub api_uuid: Option<String>,
+    #[serde(default)]
+    pub effects: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +66,7 @@ struct ApiResponse {
 
 #[derive(Deserialize)]
 struct ApiCard {
+    uuid: Option<String>,
     collector_number: String,
     name: String,
     set_code: String,
@@ -72,6 +77,47 @@ struct ApiCard {
     #[serde(default)]
     traits: Vec<String>,
     front_image_url: Option<String>,
+    #[serde(flatten)]
+    effects: ApiEffects,
+}
+
+#[derive(Deserialize)]
+pub(super) struct ApiEffects {
+    text: Option<String>,
+    front_text: Option<String>,
+    epic_action: Option<String>,
+    #[serde(rename = "epicAction")]
+    camel_case_epic_action: Option<String>,
+    rules: Option<String>,
+}
+
+impl ApiEffects {
+    fn fields(&self) -> impl Iterator<Item = &str> {
+        [
+            self.text.as_deref(),
+            self.front_text.as_deref(),
+            self.epic_action.as_deref(),
+            self.camel_case_epic_action.as_deref(),
+            self.rules.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+    }
+
+    fn is_present(&self) -> bool {
+        self.fields().next().is_some()
+    }
+
+    pub(super) fn into_lines(self) -> Vec<String> {
+        let mut lines = Vec::new();
+        for value in self.fields() {
+            let value = value.trim();
+            if !value.is_empty() && !lines.iter().any(|line| line == value) {
+                lines.push(value.to_owned());
+            }
+        }
+        lines
+    }
 }
 
 impl From<ApiCard> for Base {
@@ -94,6 +140,8 @@ impl From<ApiCard> for Base {
             hp: card.hp.unwrap_or(DEFAULT_BASE_HP),
             image_url: card.front_image_url,
             source: BaseSource::Swuapi,
+            api_uuid: card.uuid,
+            effects: card.effects.is_present().then(|| card.effects.into_lines()),
         }
     }
 }
@@ -167,6 +215,11 @@ mod tests {
         assert_eq!(tarkintown.location.as_deref(), Some("Lothal"));
         assert_eq!(tarkintown.aspect, Aspect::Aggression);
         assert_eq!(tarkintown.hp, 25);
+        assert_eq!(
+            tarkintown.api_uuid.as_deref(),
+            Some("019d3177-24af-778a-888d-a793b5cb5461")
+        );
+        assert_eq!(tarkintown.effects, None);
         assert!(
             tarkintown
                 .image_url
@@ -174,6 +227,32 @@ mod tests {
                 .unwrap()
                 .starts_with("https://")
         );
+    }
+
+    #[test]
+    fn reads_ability_and_epic_action_from_card_details() {
+        let effects: ApiEffects = serde_json::from_str(
+            r#"{"text":"An ongoing effect.", "epicAction":"Epic Action: Deal 2 damage.", "rules":"An ongoing effect."}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            effects.into_lines(),
+            ["An ongoing effect.", "Epic Action: Deal 2 damage."]
+        );
+    }
+
+    #[test]
+    fn accepts_live_cards_with_both_spellings_of_api_fields() {
+        let bases = parse_swuapi_bases(
+            r#"{"cards":[{
+                "collector_number":"SOR_025", "name":"Tarkintown", "set_code":"SOR",
+                "variant_type":"Standard", "variantType":"Standard",
+                "text":"A base ability.", "front_text":"A base ability.",
+                "epic_action":null, "epicAction":null
+            }]}"#,
+        )
+        .unwrap();
+        assert_eq!(bases[0].effects, Some(vec!["A base ability.".to_owned()]));
     }
 
     #[test]

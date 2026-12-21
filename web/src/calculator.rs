@@ -119,6 +119,15 @@ pub fn CalculatorPage() -> impl IntoView {
     let size = RwSignal::new("50".to_string());
     let hand = RwSignal::new("6".to_string());
     let hits = RwSignal::new("3".to_string());
+    let twin_suns = RwSignal::new(false);
+    let apply_preset = move |twin: bool| {
+        batch(move || {
+            twin_suns.set(twin);
+            size.set(if twin { "80" } else { "50" }.to_string());
+            hand.set("6".to_string());
+            hits.set(if twin { "1" } else { "3" }.to_string());
+        });
+    };
     let deck = Memo::new(move |_| {
         let value = Deck {
             size: size.get().parse().ok()?,
@@ -139,6 +148,13 @@ pub fn CalculatorPage() -> impl IntoView {
         <main class="calculator">
             <div class="calculator-layout">
                 <section class="panel settings" aria-labelledby="deck-heading"><p class="eyebrow">{move || t("Your deck", "Je deck")}</p><h2 id="deck-heading">{move || t("Set up your draw", "Stel je deck in")}</h2>
+                    <div class="segmented calculator-presets" role="group" aria-label=move || t("Deck preset", "Deckinstelling")>
+                        <button type="button" class="segmented__option" class:segmented__option--on=move || !twin_suns.get()
+                            aria-pressed=move || (!twin_suns.get()).to_string() on:click=move |_| apply_preset(false)>"Premier"</button>
+                        <button type="button" class="segmented__option" class:segmented__option--on=move || twin_suns.get()
+                            aria-pressed=move || twin_suns.get().to_string() on:click=move |_| apply_preset(true)>"Twin Suns"</button>
+                    </div>
+                    <p class="help">{move || t("Choose a starting point. All settings below remain adjustable.", "Kies een begininstelling. Alle instellingen hieronder blijven aanpasbaar.")}</p>
                     <label for="deck-size">{move || t("Deck size", "Deckgrootte")}</label>
                     <input id="deck-size" type="number" min="3" max="10000" step="1" prop:value=move || size.get() on:input=move |ev| size.set(event_target_value(&ev)) aria-describedby="deck-help"/>
                     <p class="help" id="deck-help">{move || t("Cards in your draw deck. Adjust for your base or format (3–10,000).", "Kaarten in je trekstapel. Pas dit aan voor je basis of spelvorm (3–10.000).")}</p>
@@ -147,8 +163,8 @@ pub fn CalculatorPage() -> impl IntoView {
                     <p class="help" id="hand-help">{move || t("Cards you start with. Usually 6; change this for your base.", "Kaarten waarmee je begint. Meestal 6; pas dit aan voor je basis.")}</p>
                     <label for="hits">{move || t("Hits in your deck", "Treffers in je deck")}</label>
                     <input id="hits" type="number" min="0" max=move || size.get() step="1" prop:value=move || hits.get() on:input=move |ev| hits.set(event_target_value(&ev)) aria-describedby="hits-help"/>
-                    <p class="help" id="hits-help">{move || t("Use 1–3 for copies of one card. If several cards do the same job, count all of them as hits. Count each physical card once.", "Gebruik 1–3 voor exemplaren van één kaart. Vervullen meerdere kaarten dezelfde functie? Tel ze dan allemaal als treffers. Tel elke fysieke kaart één keer.")}</p>
-                    <button class="reset" on:click=move |_| { size.set("50".into()); hand.set("6".into()); hits.set("3".into()); }>{move || t("Reset to 50 / 6 / 3", "Herstel 50 / 6 / 3")}</button>
+                    <p class="help" id="hits-help">{move || t("Use 1 for a Twin Suns card, or 1–3 copies in Premier. If several cards do the same job, count all of them as hits. Count each physical card once.", "Gebruik 1 voor een Twin Suns-kaart, of 1–3 exemplaren in Premier. Vervullen meerdere kaarten dezelfde functie? Tel ze dan allemaal als treffers. Tel elke fysieke kaart één keer.")}</p>
+                    <button type="button" class="reset" on:click=move |_| apply_preset(twin_suns.get_untracked())>{move || if twin_suns.get() { t("Reset to 80 / 6 / 1", "Herstel 80 / 6 / 1") } else { t("Reset to 50 / 6 / 3", "Herstel 50 / 6 / 3") }}</button>
                 </section>
                 <div class="results" aria-live="polite" aria-atomic="true">
                     {move || match deck.get() {

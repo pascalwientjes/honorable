@@ -61,3 +61,20 @@ test('calendar reads reject invalid and excessive date ranges before database ac
     assert.equal(res.statusCode, 400);
   }
 });
+
+test('player administration rejects anonymous reads and protects edit/delete requests', async () => {
+  const { default: handler } = await import('../api/admin-players.js');
+  process.env.ADMIN_ORIGIN = 'https://example.com';
+  const read = response(); await handler({method:'GET',headers:{}}, read);
+  assert.equal(read.statusCode,401); assert.equal(read.headers['Cache-Control'],'no-store');
+  for (const method of ['PATCH','DELETE']) {
+    for (const requestOrigin of ['https://evil.example', undefined]) {
+      const res = response(); await handler({method,headers:{origin:requestOrigin}},res);
+      assert.equal(res.statusCode,403);
+    }
+    const res = response(); await handler({method,headers:{origin:'https://example.com'}},res);
+    assert.equal(res.statusCode,401);
+  }
+  const unsupported = response(); await handler({method:'POST',headers:{}},unsupported);
+  assert.equal(unsupported.statusCode,405);
+});

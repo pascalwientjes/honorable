@@ -47,7 +47,7 @@ Deploy the site over HTTPS, open an app on the phone, and choose **Add to Home S
 
 Do not commit the real connection string. For local development, copy `.env.example` to `.env.local` and fill in the pooled Neon connection string. Vercel environment-variable changes apply to new deployments, so redeploy after changing them.
 
-The player database is intentionally public: anyone who can open the app can add or delete names.
+The tournament manager’s player database is intentionally public: anyone who can open the app can add or delete names. The admin overview and editing endpoint require the admin login and two-factor verification.
 
 ## Project structure
 
@@ -58,7 +58,7 @@ The player database is intentionally public: anyone who can open the app can add
 | `web/manager/` | Page, styles and app manifest of the tournament manager. |
 | `web/calendar/` | Page, styles and app manifest of the calendar. |
 | `web/sw.js` | Service worker template of all apps, filled in by `scripts/write-service-worker.mjs`. |
-| `api/players.js` | The shared player database (Vercel function on Neon Postgres). |
+| `api/players.js`, `api/admin-players.js` | Shared player database and authenticated player administration (Neon Postgres). |
 | `admin/` | Calendar and recurring-series administration, deployed at `/swu-beheer/`. |
 | `api/events.js`, `api/series.js`, `api/venues.js`, `api/auth/` | Calendar/venue reads, protected date/series/venue writes and admin authentication. |
 | `server/` | Database setup, one-time calendar migration, recurrence engine and shared API helpers. |
@@ -130,3 +130,9 @@ OAuth uses PKCE, state and nonce checks, and ID-token signature/issuer/audience 
 To remove access, delete that user's entry from `ADMIN_TOTP_SECRETS` and redeploy. To recover a lost authenticator, provision a new secret with the setup command, replace that user's entry and redeploy. Removing or changing the secret also invalidates their existing sessions after deployment. There is no public enrollment or password-reset endpoint. Database tables are created automatically; the connection needs schema creation permissions on first use. Configure the Vercel firewall for additional request/IP rate limits if desired.
 
 The admin shell lives in `admin/` and is deployed at `/swu-beheer/`; Vercel functions in `api/auth/` handle sign-in, callback, session, 2FA and sign-out. `api/events.js` exposes public occurrence reads and authenticated single-date writes. `api/series.js` exposes authenticated series management; `api/venues.js` provides venue management. `server/recurrence.js` expands database rules, `server/calendar-store.js` handles persistence, and `server/calendar-migration.js` handles the initial import. The build copies the admin shell and builds the three Rust apps; it does not generate schedule files. `npm test` checks validation, access controls, recurrence edge cases and exact migration parity. `cargo test --manifest-path web/Cargo.toml` checks the Rust apps and database-date calendar exports.
+
+### Player administration
+
+Open **Players** in `/swu-beheer/` for a searchable overview of all shared players, their tournament counts and last-played dates. Edit a player to change their name or correct these statistics. Renaming retains the same database record and creation date; duplicate names are rejected case-insensitively without merging records. Delete asks for confirmation before permanently removing the player profile and participation statistics. Existing tournaments stored in browsers keep their saved names and results. A player added again through the tournament manager creates a new shared profile.
+
+This uses the existing `players` table, with no import or new environment variables. `GET`, `PATCH` and `DELETE /api/admin-players` require a fully verified administrator; mutations also require the configured same-origin header. `server/players-store.js` shares table initialization with the existing public manager API, whose response formats and add/delete behavior remain compatible. Concurrent edits use last-save-wins.

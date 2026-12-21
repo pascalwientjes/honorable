@@ -1,6 +1,9 @@
 const $ = id => document.getElementById(id);
 const form = $('event-form');
 const venueForm = $('venue-form');
+const playerForm = $('player-form');
+let players = [], editingPlayer = null, playerBusy = false;
+const requestedSection = () => ['venues', 'players'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dates';
 const venueFields = ['name', 'address', 'location', 'website', 'description', 'email', 'phone'];
 const eventFields = ['date', 'kind', 'venue', 'titleEn', 'titleNl', 'descriptionEn', 'descriptionNl', 'start', 'end', 'url'];
 let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -13,13 +16,13 @@ async function api(url, options = {}) {
   return data;
 }
 function show(id) {
-  const venuePage = id === 'venues-overview' || id === 'venue-editor';
-  for (const name of ['dates', 'venues']) {
+  const sectionName = id.startsWith('venue') ? 'venues' : id.startsWith('player') ? 'players' : 'dates';
+  for (const name of ['dates', 'venues', 'players']) {
     const link = $('nav-' + name);
-    if (name === (venuePage ? 'venues' : 'dates')) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    if (name === sectionName) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }
-  $('section-label').textContent = venuePage ? 'Venue management' : 'Calendar management';
-  for (const section of ['login', 'mfa', 'overview', 'editor', 'venues-overview', 'venue-editor']) $(section).hidden = section !== id;
+  $('section-label').textContent = ({ dates: 'Calendar management', venues: 'Venue management', players: 'Player management' })[sectionName];
+  for (const section of ['login', 'mfa', 'overview', 'editor', 'venues-overview', 'venue-editor', 'players-overview', 'player-editor']) $(section).hidden = section !== id;
 }
 function status(message = '') { $('status').textContent = message; }
 const dateString = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -30,7 +33,7 @@ async function start() {
     $('signout').hidden = false;
     if (!user.verified) { show('mfa'); status(); return; }
     authenticated = true;
-    await navigate(location.hash === '#venues' ? 'venues' : 'dates', false);
+    await navigate(requestedSection(), false);
   } catch (error) {
     show('login');
     if (!location.search) status(error.message === 'Please sign in.' ? '' : error.message);
@@ -182,7 +185,7 @@ $('otp').addEventListener('submit', async event => {
   try {
     await api('/api/auth/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: new FormData(event.currentTarget).get('code') }) });
     authenticated = true;
-    await navigate(location.hash === '#venues' ? 'venues' : 'dates', false);
+    await navigate(requestedSection(), false);
   } catch (error) { status(error.message); } finally { button.disabled = false; }
 });
 $('signout').onclick = async () => {
@@ -213,15 +216,16 @@ function discardChanges() {
   dirty = false; return true;
 }
 async function navigate(section, updateHistory = true) {
-  if (!authenticated) return;
+  if (!authenticated || playerBusy) return;
   if (!discardChanges()) { history.replaceState(null, '', '#' + route); return; }
   route = section; renderId++;
   if (updateHistory && location.hash !== '#' + section) history.pushState(null, '', '#' + section);
-  if (section === 'venues') await venueOverview(); else await overview();
+  if (section === 'venues') await venueOverview(); else if (section === 'players') await playerOverview(); else await overview();
 }
 $('nav-dates').onclick = event => { event.preventDefault(); navigate('dates'); };
+$('nav-players').onclick = event => { event.preventDefault(); navigate('players'); };
 $('nav-venues').onclick = event => { event.preventDefault(); navigate('venues'); };
-window.addEventListener('popstate', () => navigate(location.hash === '#venues' ? 'venues' : 'dates', false));
+window.addEventListener('popstate', () => navigate(requestedSection(), false));
 async function venueOverview() {
   const requestId = ++renderId;
   show('venues-overview'); status('Loading venues…'); $('venue-list').replaceChildren();
@@ -276,4 +280,70 @@ venueForm.addEventListener('submit', async event => {
 });
 $('new-venue').onclick = () => editVenue();
 $('venue-back').onclick = $('venue-cancel').onclick = () => { if (discardChanges()) venueOverview(); };
+const playerDate = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('en-GB') : 'Never';
+async function playerOverview() {
+  const requestId = ++renderId;
+  show('players-overview'); status('Loading players…');
+  $('player-rows').replaceChildren(); $('player-count').textContent = '';
+  try {
+    const records = await api('/api/admin-players');
+    if (requestId !== renderId || route !== 'players') return false;
+    players = records; renderPlayers(); status(); return true;
+  } catch (error) { if (requestId === renderId) status(`Could not load players: ${error.message}`); return false; }
+}
+function renderPlayers() {
+  const query = $('player-search').value.trim().toLocaleLowerCase();
+  const matches = players.filter(player => player.name.toLocaleLowerCase().includes(query));
+  $('player-count').textContent = `${matches.length} of ${players.length} players`;
+  $('player-rows').replaceChildren();
+  $('player-empty').hidden = matches.length > 0;
+  $('player-empty').textContent = players.length ? 'No players match your search.' : 'Players added in the tournament manager appear here.';
+  for (const player of matches) {
+    const row = document.createElement('tr');
+    for (const value of [player.name, player.played, playerDate(player.lastPlayed)]) {
+      const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
+    }
+    const actions = document.createElement('td');
+    const edit = document.createElement('button'); edit.textContent = 'Edit'; edit.type = 'button';
+    edit.setAttribute('aria-label', `Edit ${player.name}`); edit.onclick = () => editPlayer(player);
+    const remove = document.createElement('button'); remove.textContent = 'Delete'; remove.type = 'button'; remove.className = 'danger';
+    remove.setAttribute('aria-label', `Delete ${player.name}`); remove.onclick = () => removePlayer(player);
+    actions.className = 'player-actions'; actions.append(edit, remove); row.append(actions); $('player-rows').append(row);
+  }
+}
+function editPlayer(player) {
+  editingPlayer = player; playerForm.reset();
+  for (const field of ['name', 'played', 'lastPlayed']) playerForm.elements.namedItem(field).value = player[field] ?? '';
+  playerForm.elements.lastPlayed.max = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  $('player-created').textContent = player.createdAt ? `Added ${new Date(player.createdAt).toLocaleDateString('en-GB')}` : '';
+  dirty = false; status(); show('player-editor'); playerForm.elements.namedItem('name').focus();
+}
+function playerControls(busy) {
+  playerBusy = busy;
+  playerForm.querySelector('fieldset').disabled = busy;
+  for (const id of ['player-save', 'player-delete', 'player-cancel', 'player-back']) $(id).disabled = busy;
+  for (const button of $('player-rows').querySelectorAll('button')) button.disabled = busy;
+}
+async function removePlayer(player) {
+  if (playerBusy || !confirm(`Permanently delete “${player.name}” and their participation statistics? Existing tournaments saved in browsers keep their players and results.`)) return;
+  playerControls(true); status('Deleting player…');
+  try {
+    await api(`/api/admin-players?id=${encodeURIComponent(player.id)}`, { method: 'DELETE' });
+    dirty = false; if (await playerOverview()) status('Player deleted.');
+  } catch (error) { status(error.message); } finally { playerControls(false); }
+}
+$('player-search').addEventListener('input', renderPlayers);
+playerForm.addEventListener('input', () => { dirty = true; });
+playerForm.addEventListener('submit', async event => {
+  event.preventDefault(); if (playerBusy) return;
+  const value = { id: editingPlayer.id, name: playerForm.elements.namedItem('name').value,
+    played: Number(playerForm.elements.played.value), lastPlayed: playerForm.elements.lastPlayed.value || null };
+  playerControls(true); status('Saving player…');
+  try {
+    await api('/api/admin-players', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
+    dirty = false; if (await playerOverview()) status('Player saved.');
+  } catch (error) { status(error.message); } finally { playerControls(false); }
+});
+$('player-delete').onclick = () => removePlayer(editingPlayer);
+$('player-back').onclick = $('player-cancel').onclick = () => { if (!playerBusy && discardChanges()) playerOverview(); };
 start();

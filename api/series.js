@@ -1,3 +1,4 @@
+import { VenueError } from '../server/venues.js';
 import { database } from '../server/database.js';
 import { session, sameOrigin, body } from '../server/auth.js';
 import { validateSeries } from '../server/events.js';
@@ -18,5 +19,7 @@ export default async function handler(req, res) {
     try { series = validateSeries(body(req)); } catch (error) { return res.status(400).json({ error: error.message }); }
     try { return res.json(await saveSeries(sql, series, user.subject)); }
     catch (error) { if (error.message.startsWith('A single occurrence') || error.message.startsWith('The repeat pattern')) return res.status(409).json({ error: error.message }); throw error; }
-  } catch { return res.status(503).json({ error: 'The calendar database is unavailable.' }); }
+  } catch (error) {
+    if (error instanceof VenueError) return res.status(400).json({ error: error.message });
+    return res.status(503).json({ error: 'The calendar database is unavailable.' }); }
 }

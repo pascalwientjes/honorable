@@ -17,7 +17,14 @@ pub fn EventDetails() -> impl IntoView {
                 .get()
                 .map(|event| {
                     let locale = state.locale();
-                    let venue = event.venue.info();
+                    let venue = event.venue_info();
+                    let directions = venue.directions_url();
+                    let map = venue.map_url();
+                    let email_url = venue.email_url();
+                    let phone_url = venue.phone_url();
+                    let event_url = event.website().to_owned();
+                    let venue_url = venue.website.clone();
+                    let show_event_url = !event_url.is_empty() && event_url != venue_url;
                     let add = event.clone();
                     let close = NodeRef::new();
                     keep_focus(close);
@@ -48,7 +55,10 @@ pub fn EventDetails() -> impl IntoView {
                                     <dt class="label">{state.pick("Where", "Waar")}</dt>
                                     <dd>
                                         <strong>{venue.name}</strong>
-                                        {venue.address.map(|address| view! { <span class="muted">{address}</span> })}
+                                        {map.map(|url| view! { <a href=url target="_blank" rel="noopener" class="muted">{if venue.address.is_empty() {venue.location.clone()} else {venue.address.clone()}}</a> })}
+                                        {(!venue.description.is_empty()).then(|| view! { <span class="muted">{venue.description.clone()}</span> })}
+                                        {(!venue.email.is_empty()).then(|| view! { <a href=email_url>{venue.email.clone()}</a> })}
+                                        {(!venue.phone.is_empty()).then(|| view! { <a href=phone_url>{venue.phone.clone()}</a> })}
                                     </dd>
                                 </div>
                                 <p class="details__repeat">{text::repeat(locale, &event).to_owned()}</p>
@@ -57,8 +67,7 @@ pub fn EventDetails() -> impl IntoView {
                                 {state.pick("Add to my calendar", "Aan mijn agenda toevoegen")}
                             </button>
                             <div class="details__links">
-                                {venue
-                                    .directions
+                                {directions
                                     .map(|url| {
                                         view! {
                                             <a class="button" href=url target="_blank" rel="noopener">
@@ -66,9 +75,8 @@ pub fn EventDetails() -> impl IntoView {
                                             </a>
                                         }
                                     })}
-                                <a class="button" href=event.website().to_owned() target="_blank" rel="noopener">
-                                    {state.pick("Website", "Website")}
-                                </a>
+                                {(!venue_url.is_empty()).then(|| view! { <a class="button" href=venue_url target="_blank" rel="noopener">{state.pick("Venue website", "Website locatie")}</a> })}
+                                {show_event_url.then(|| view! { <a class="button" href=event_url target="_blank" rel="noopener">{state.pick("Event website", "Website evenement")}</a> })}
                             </div>
                         </div>
                     }

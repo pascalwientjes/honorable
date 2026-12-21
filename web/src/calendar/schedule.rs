@@ -220,12 +220,50 @@ pub struct Event {
 
 impl Event {
     pub fn website(&self) -> &str {
-        self.custom
-            .as_ref()
-            .map(|e| e.url.as_str())
-            .filter(|u| !u.is_empty())
-            .or(self.url)
-            .unwrap_or(self.venue.info().website)
+        if let Some(event) = &self.custom {
+            if !event.url.is_empty() {
+                return &event.url;
+            }
+            if let Some(venue) = &event.venue_details {
+                return &venue.website;
+            }
+            if !matches!(
+                event.venue.as_str(),
+                "GamerzParadize" | "Spelkwartier" | "Jaarbeurs" | "Online"
+            ) {
+                return "";
+            }
+        }
+        self.url.unwrap_or(self.venue.info().website)
+    }
+
+    pub fn venue_info(&self) -> VenueDetails {
+        if let Some(event) = &self.custom {
+            if let Some(venue) = &event.venue_details {
+                return venue.clone();
+            }
+            if !matches!(
+                event.venue.as_str(),
+                "GamerzParadize" | "Spelkwartier" | "Jaarbeurs" | "Online"
+            ) {
+                return VenueDetails {
+                    id: event.venue.clone(),
+                    name: event.venue.clone(),
+                    ..Default::default()
+                };
+            }
+        }
+        // Compatibility with pre-venue offline snapshots and the frozen migration exporter.
+        let old = self.venue.info();
+        VenueDetails {
+            id: format!("{:?}", self.venue),
+            name: old.name.into(),
+            address: old.address.unwrap_or("").into(),
+            location: old.address.unwrap_or("").into(),
+            website: old.website.into(),
+            online: self.venue == Venue::Online,
+            ..Default::default()
+        }
     }
 }
 
@@ -253,6 +291,8 @@ pub struct ManagedEvent {
     pub repeat_en: String,
     #[serde(default)]
     pub repeat_nl: String,
+    #[serde(default)]
+    pub venue_details: Option<VenueDetails>,
 }
 impl Event {
     pub fn timing(&self) -> Option<(&str, &str)> {
@@ -279,6 +319,7 @@ impl Event {
             deleted: false,
             repeat_en: super::text::repeat(En, self).into(),
             repeat_nl: super::text::repeat(Nl, self).into(),
+            venue_details: self.custom.as_ref().and_then(|e| e.venue_details.clone()),
         }
     }
 }
@@ -367,5 +408,134 @@ mod managed_tests {
                 .iter()
                 .any(|e| e.id == event.id)
         );
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct VenueDetails {
+    pub id: String,
+    pub name: String,
+    pub address: String,
+    pub location: String,
+    pub website: String,
+    pub description: String,
+    pub email: String,
+    pub phone: String,
+    pub online: bool,
+    pub archived: bool,
+}
+fn encode_query(value: &str) -> String {
+    use std::fmt::Write;
+    let mut encoded = String::new();
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            encoded.push(byte as char);
+        } else {
+            let _ = write!(encoded, "%{byte:02X}");
+        }
+    }
+    encoded
+}
+impl VenueDetails {
+    pub fn map_location(&self) -> &str {
+        if self.location.trim().is_empty() {
+            self.address.trim()
+        } else {
+            self.location.trim()
+        }
+    }
+    pub fn map_url(&self) -> Option<String> {
+        (!self.online && !self.map_location().is_empty()).then(|| {
+            format!(
+                "https://www.google.com/maps/search/?api=1&query={}",
+                encode_query(self.map_location())
+            )
+        })
+    }
+    pub fn directions_url(&self) -> Option<String> {
+        (!self.online && !self.map_location().is_empty()).then(|| {
+            format!(
+                "https://www.google.com/maps/dir/?api=1&destination={}",
+                encode_query(self.map_location())
+            )
+        })
+    }
+    pub fn email_url(&self) -> String {
+        format!("mailto:{}", encode_query(&self.email).replace("%40", "@"))
+    }
+    pub fn phone_url(&self) -> String {
+        let phone = if self.phone.trim().starts_with('+') {
+            self.phone.replace("(0)", "")
+        } else {
+            self.phone.clone()
+        };
+        format!(
+            "tel:{}",
+            phone
+                .chars()
+                .filter(|c| c.is_ascii_digit() || *c == '+')
+                .collect::<String>()
+        )
+    }
+}
+
+#[cfg(test)]
+mod venue_tests {
+    use super::*;
+    fn venue() -> VenueDetails {
+        VenueDetails {
+            id: "new-location".into(),
+            name: "Café & Hall".into(),
+            address: "Main street 4, Arnhem".into(),
+            location: "Café & Hall, Arnhem".into(),
+            website: "https://venue.example.com/".into(),
+            email: "events@example.com".into(),
+            phone: "+31 (0)26 123 4567".into(),
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn google_maps_encodes_locations_and_uses_the_address_as_a_fallback() {
+        let mut venue = venue();
+        assert_eq!(
+            venue.map_url().unwrap(),
+            "https://www.google.com/maps/search/?api=1&query=Caf%C3%A9%20%26%20Hall%2C%20Arnhem"
+        );
+        assert!(
+            venue
+                .directions_url()
+                .unwrap()
+                .ends_with("&destination=Caf%C3%A9%20%26%20Hall%2C%20Arnhem")
+        );
+        venue.location = "51.9851,5.8987".into();
+        assert!(venue.map_url().unwrap().ends_with("query=51.9851%2C5.8987"));
+        venue.location.clear();
+        assert!(venue.map_url().unwrap().contains("Main%20street%204"));
+        venue.online = true;
+        assert_eq!(venue.map_url(), None);
+        assert_eq!(venue.directions_url(), None);
+    }
+    #[test]
+    fn custom_venues_render_real_names_contact_details_and_calendar_locations() {
+        let mut record = super::super::legacy::year_events(2027)
+            .first()
+            .unwrap()
+            .managed();
+        record.venue = "new-location".into();
+        record.url.clear();
+        record.venue_details = Some(venue());
+        let events = database_events(2027, &[record]);
+        let event = &events[0];
+        assert_eq!(event.venue_info().name, "Café & Hall");
+        assert_eq!(event.website(), "https://venue.example.com/");
+        assert_eq!(event.venue_info().email_url(), "mailto:events@example.com");
+        assert_eq!(event.venue_info().phone_url(), "tel:+31261234567");
+        let ics = super::super::ics::calendar(
+            &events,
+            "Events",
+            crate::i18n::Locale::En,
+            "20270101T000000Z",
+        );
+        assert!(ics.contains("LOCATION:Café & Hall\\, Main street 4\\, Arnhem\r\n"));
     }
 }

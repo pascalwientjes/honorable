@@ -139,7 +139,7 @@ fn NextUp(event: Event) -> impl IntoView {
                     {
                         let event = event.clone();
                         move || text::time(state.locale(), &event)
-                    } " · " {event.venue.info().name}
+                    } " · " {event.venue_info().name}
                 </span>
             </span>
         </button>
@@ -157,7 +157,7 @@ pub fn EventRow(event: Event) -> impl IntoView {
             .open
             .with(|open| open.as_ref().is_some_and(|(_, open_id)| *open_id == id))
     };
-    let venue = event.venue.info().name;
+    let venue = event.venue_info().name;
     let time = {
         let event = event.clone();
         move || text::time(state.locale(), &event)

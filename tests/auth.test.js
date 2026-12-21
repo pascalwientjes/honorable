@@ -4,6 +4,7 @@ import { admins, origin, sameOrigin, setCookie, session } from '../server/auth.j
 import events from '../api/events.js';
 import authSession from '../api/auth/session.js';
 import series from '../api/series.js';
+import venues from '../api/venues.js';
 function response() {
   return { headers: {}, statusCode: 200, setHeader(key, value) { this.headers[key] = value; }, status(value) { this.statusCode = value; return this; }, json(value) { this.data = value; return this; }, end() { return this; } };
 }
@@ -35,7 +36,7 @@ test('anonymous or malformed session cookies cannot grant a session', async () =
 });
 test('event writes and two-factor endpoints reject cross-origin and anonymous requests before database access', async () => {
   process.env.ADMIN_ORIGIN = 'https://example.com';
-  for (const handler of [events, authSession, series]) {
+  for (const handler of [events, authSession, series, venues]) {
     for (const requestOrigin of ['https://evil.example', undefined]) {
       const res = response(); await handler({ method: 'POST', headers: { origin: requestOrigin }, body: {} }, res);
       assert.equal(res.statusCode, 403);
@@ -49,7 +50,7 @@ test('event writes and two-factor endpoints reject cross-origin and anonymous re
 });
 
 test('series details and cancelled occurrences require full authentication', async () => {
-  for (const [handler, url] of [[series, '/api/series'], [events, '/api/events?year=2027&includeCancelled=1']]) {
+  for (const [handler, url] of [[series, '/api/series'], [venues, '/api/venues?includeArchived=1'], [events, '/api/events?year=2027&includeCancelled=1']]) {
     const res = response(); await handler({ method: 'GET', url, headers: {} }, res);
     assert.equal(res.statusCode, 401);
   }

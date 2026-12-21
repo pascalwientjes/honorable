@@ -40,12 +40,20 @@ fn event_lines(event: &Event, locale: Locale, stamp: &str) -> String {
         ),
     };
     let url = Some(event.website())
+        .filter(|url| !url.is_empty())
         .map(|url| format!("\r\nURL:{url}"))
         .unwrap_or_default();
+    let venue = event.venue_info();
+    let location = if venue.address.is_empty() {
+        venue.name
+    } else {
+        format!("{}, {}", venue.name, venue.address)
+    };
     format!(
-        "BEGIN:VEVENT\r\nUID:{}@holotable\r\nDTSTAMP:{stamp}\r\n{timing}\r\nSUMMARY:{}\r\nDESCRIPTION:{}{url}\r\nEND:VEVENT",
+        "BEGIN:VEVENT\r\nUID:{}@holotable\r\nDTSTAMP:{stamp}\r\n{timing}\r\nSUMMARY:{}\r\nLOCATION:{}\r\nDESCRIPTION:{}{url}\r\nEND:VEVENT",
         event.id,
         escape(text::title(locale, event)),
+        escape(&location),
         escape(&text::description(locale, event)),
     )
 }

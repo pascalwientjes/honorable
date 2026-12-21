@@ -1,6 +1,7 @@
+import { venueIdPattern } from './venues.js';
 import { validDate, validateRecurrence } from './recurrence.js';
 export function validateEvent(value) {
-  const fields = { id: 100, date: 10, kind: 20, venue: 30, titleEn: 160, titleNl: 160, descriptionEn: 4000, descriptionNl: 4000, start: 5, end: 5, url: 2000 };
+  const fields = { id: 100, date: 10, kind: 20, venue: 60, titleEn: 160, titleNl: 160, descriptionEn: 4000, descriptionNl: 4000, start: 5, end: 5, url: 2000 };
   if (!value || typeof value !== 'object') throw new Error('An event is required.');
   const event = {};
   for (const [field, length] of Object.entries(fields)) {
@@ -11,7 +12,7 @@ export function validateEvent(value) {
   if (!/^[a-zA-Z0-9_-]+$/.test(event.id)) throw new Error('Invalid event ID.');
   if (!validDate(event.date)) throw new Error('Enter a valid date between 2020 and 2100.');
   if (!['TwinSuns', 'Premier', 'Draft', 'Regional', 'Release', 'Prerelease'].includes(event.kind)) throw new Error('Invalid event type.');
-  if (!['GamerzParadize', 'Spelkwartier', 'Jaarbeurs', 'Online'].includes(event.venue)) throw new Error('Invalid venue.');
+  if (!venueIdPattern.test(event.venue)) throw new Error('Invalid venue.');
   if (!event.titleEn || !event.titleNl) throw new Error('Both titles are required.');
   if (event.start || event.end) {
     if (![event.start, event.end].every(v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v)) || event.start >= event.end) throw new Error('End time must be after start time.');

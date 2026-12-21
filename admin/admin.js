@@ -1,7 +1,10 @@
 const $ = id => document.getElementById(id);
 const form = $('event-form');
+const venueForm = $('venue-form');
+const venueFields = ['name', 'address', 'location', 'website', 'description', 'email', 'phone'];
 const eventFields = ['date', 'kind', 'venue', 'titleEn', 'titleNl', 'descriptionEn', 'descriptionNl', 'start', 'end', 'url'];
 let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let venues = [], authenticated = false, route = 'dates', editingVenue = null;
 let series = [], editing = null, selectedOccurrence = null, editingSeries = false, dirty = false, renderId = 0;
 async function api(url, options = {}) {
   const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options });
@@ -10,7 +13,13 @@ async function api(url, options = {}) {
   return data;
 }
 function show(id) {
-  for (const section of ['login', 'mfa', 'overview', 'editor']) $(section).hidden = section !== id;
+  const venuePage = id === 'venues-overview' || id === 'venue-editor';
+  for (const name of ['dates', 'venues']) {
+    const link = $('nav-' + name);
+    if (name === (venuePage ? 'venues' : 'dates')) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  }
+  $('section-label').textContent = venuePage ? 'Venue management' : 'Calendar management';
+  for (const section of ['login', 'mfa', 'overview', 'editor', 'venues-overview', 'venue-editor']) $(section).hidden = section !== id;
 }
 function status(message = '') { $('status').textContent = message; }
 const dateString = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -20,7 +29,8 @@ async function start() {
     const user = await api('/api/auth/session');
     $('signout').hidden = false;
     if (!user.verified) { show('mfa'); status(); return; }
-    await overview();
+    authenticated = true;
+    await navigate(location.hash === '#venues' ? 'venues' : 'dates', false);
   } catch (error) {
     show('login');
     if (!location.search) status(error.message === 'Please sign in.' ? '' : error.message);
@@ -40,12 +50,13 @@ async function render() {
   const from = dateString(first) < '2020-01-01' ? '2020-01-01' : dateString(first);
   const to = dateString(last) > '2100-12-31' ? '2100-12-31' : dateString(last);
   try {
-    const [events, masters] = await Promise.all([
+    const [events, masters, venueRecords] = await Promise.all([
       api(`/api/events?${new URLSearchParams({ from, to, includeCancelled: '1' })}`),
       api('/api/series'),
+      api('/api/venues?includeArchived=1'),
     ]);
     if (requestId !== renderId) return false;
-    series = masters;
+    series = masters; venues = venueRecords;
     for (let i = 0; i < 42; i++) {
       const date = new Date(first); date.setDate(first.getDate() + i);
       const day = dateString(date), cell = document.createElement('div');
@@ -53,14 +64,14 @@ async function render() {
       const add = document.createElement('button');
       add.type = 'button'; add.className = 'day-number'; add.textContent = date.getDate();
       add.setAttribute('aria-label', `Add date on ${day}`);
-      add.disabled = date.getFullYear() < 2020 || date.getFullYear() > 2100;
+      add.disabled = date.getFullYear() < 2020 || date.getFullYear() > 2100 || !venues.some(venue => !venue.archived);
       add.onclick = () => edit(null, day); cell.append(add);
       for (const event of events.filter(e => e.date === day).sort((a, b) => a.start.localeCompare(b.start))) {
         const button = document.createElement('button');
         button.type = 'button'; button.className = `event ${event.kind}${event.deleted ? ' cancelled' : ''}`;
         button.textContent = (event.deleted ? 'Cancelled · ' : '') + (event.seriesId ? '↻ ' : '') + event.titleEn;
         const detail = document.createElement('small');
-        detail.textContent = `${event.start || 'All day'} · ${event.venue}`;
+        detail.textContent = `${event.start || 'All day'} · ${venueName(event.venue)}`;
         button.append(detail); button.onclick = () => edit(event); cell.append(button);
       }
       $('grid').append(cell);
@@ -69,12 +80,13 @@ async function render() {
       const row = document.createElement('div'); row.className = `series-row${master.deleted ? ' cancelled' : ''}`;
       const text = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('p');
       title.textContent = (master.deleted ? 'Cancelled · ' : '') + master.titleEn;
-      detail.textContent = `${master.venue} · Every ${master.recurrence.interval} ${({ daily: 'day(s)', weekly: 'week(s)', monthly: 'month(s)', yearly: 'year(s)' })[master.recurrence.frequency]} · From ${master.date}${master.recurrence.until ? ' until ' + master.recurrence.until : ' · No end date'}`;
+      detail.textContent = `${venueName(master.venue)} · Every ${master.recurrence.interval} ${({ daily: 'day(s)', weekly: 'week(s)', monthly: 'month(s)', yearly: 'year(s)' })[master.recurrence.frequency]} · From ${master.date}${master.recurrence.until ? ' until ' + master.recurrence.until : ' · No end date'}`;
       const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Edit series';
       button.onclick = () => editMaster(master);
       text.append(title, detail); row.append(text, button); $('series-list').append(row);
     }
     if (!series.length) $('series-list').textContent = 'No recurring series yet.';
+    $('new').disabled = $('new-series').disabled = !venues.some(venue => !venue.archived);
     status(); return true;
   } catch (error) {
     if (requestId === renderId) status(`Could not load dates: ${error.message}`);
@@ -82,10 +94,11 @@ async function render() {
   }
 }
 function defaults(day) {
-  return { id: crypto.randomUUID(), date: day, kind: 'TwinSuns', venue: 'GamerzParadize', titleEn: '', titleNl: '', descriptionEn: '', descriptionNl: '', start: '19:00', end: '23:00', url: '', deleted: false };
+  return { id: crypto.randomUUID(), date: day, kind: 'TwinSuns', venue: venues.find(venue => !venue.archived)?.id || '', titleEn: '', titleNl: '', descriptionEn: '', descriptionNl: '', start: '19:00', end: '23:00', url: '', deleted: false };
 }
 function fill(event) {
   editing = { ...event }; form.reset();
+  fillVenueOptions(event.venue);
   for (const field of eventFields) form.elements.namedItem(field).value = event[field] || '';
   form.elements.deleted.checked = event.deleted;
   const weekday = new Date(event.date + 'T12:00:00').getDay();
@@ -168,7 +181,8 @@ $('otp').addEventListener('submit', async event => {
   event.preventDefault(); const button = event.currentTarget.querySelector('button'); button.disabled = true;
   try {
     await api('/api/auth/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: new FormData(event.currentTarget).get('code') }) });
-    await overview();
+    authenticated = true;
+    await navigate(location.hash === '#venues' ? 'venues' : 'dates', false);
   } catch (error) { status(error.message); } finally { button.disabled = false; }
 });
 $('signout').onclick = async () => {
@@ -184,4 +198,82 @@ $('jump').onchange = event => {
 $('new').onclick = () => edit(null);
 $('new-series').onclick = () => { edit(null); form.elements.frequency.value = 'weekly'; updateRuleControls(); };
 $('back').onclick = back; $('cancel').onclick = back;
+function venueName(id) { return venues.find(venue => venue.id === id)?.name || id; }
+function fillVenueOptions(currentId) {
+  const select = form.elements.namedItem('venue');
+  select.replaceChildren();
+  for (const venue of venues.filter(venue => !venue.archived || venue.id === currentId)) {
+    const option = document.createElement('option'); option.value = venue.id;
+    option.textContent = venue.name + (venue.archived ? ' (archived)' : ''); select.append(option);
+  }
+  select.value = currentId;
+}
+function discardChanges() {
+  if (dirty && !confirm('Discard your unsaved changes?')) return false;
+  dirty = false; return true;
+}
+async function navigate(section, updateHistory = true) {
+  if (!authenticated) return;
+  if (!discardChanges()) { history.replaceState(null, '', '#' + route); return; }
+  route = section; renderId++;
+  if (updateHistory && location.hash !== '#' + section) history.pushState(null, '', '#' + section);
+  if (section === 'venues') await venueOverview(); else await overview();
+}
+$('nav-dates').onclick = event => { event.preventDefault(); navigate('dates'); };
+$('nav-venues').onclick = event => { event.preventDefault(); navigate('venues'); };
+window.addEventListener('popstate', () => navigate(location.hash === '#venues' ? 'venues' : 'dates', false));
+async function venueOverview() {
+  const requestId = ++renderId;
+  show('venues-overview'); status('Loading venues…'); $('venue-list').replaceChildren();
+  try {
+    const records = await api('/api/venues?includeArchived=1');
+    if (requestId !== renderId || route !== 'venues') return false;
+    venues = records;
+    for (const venue of venues) {
+      const row = document.createElement('div'); row.className = 'series-row' + (venue.archived ? ' cancelled' : '');
+      const text = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('p');
+      title.textContent = venue.name + (venue.archived ? ' · Archived' : '');
+      detail.className = 'venue-meta';
+      detail.textContent = [venue.online ? 'Online venue' : venue.address || venue.location, venue.description, venue.website, venue.email, venue.phone].filter(Boolean).join('\n');
+      const actions = document.createElement('div'); actions.className = 'venue-actions';
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Edit venue'; button.onclick = () => editVenue(venue); actions.append(button);
+      const url = mapsUrl(venue);
+      if (url) { const map = document.createElement('a'); map.className = 'button'; map.textContent = 'Google Maps ↗'; map.href = url; map.target = '_blank'; map.rel = 'noopener'; actions.append(map); }
+      text.append(title, detail); row.append(text, actions); $('venue-list').append(row);
+    }
+    if (!venues.length) $('venue-list').textContent = 'No venues yet. Add your first venue to start adding dates.';
+    status(); return true;
+  } catch (error) { if (requestId === renderId) status(error.message); return false; }
+}
+function editVenue(venue = null) {
+  editingVenue = venue ? { ...venue } : { id: crypto.randomUUID(), name: '', address: '', location: '', website: '', description: '', email: '', phone: '', online: false, archived: false };
+  venueForm.reset();
+  for (const field of venueFields) venueForm.elements.namedItem(field).value = editingVenue[field];
+  for (const field of ['online', 'archived']) venueForm.elements.namedItem(field).checked = editingVenue[field];
+  $('venue-editor-title').textContent = venue ? 'Edit venue' : 'New venue';
+  updateMapPreview(); dirty = false; status(); show('venue-editor'); venueForm.elements.namedItem('name').focus();
+}
+function venueValue() {
+  return { id: editingVenue.id, ...Object.fromEntries(venueFields.map(field => [field, venueForm.elements.namedItem(field).value.trim()])), online: venueForm.elements.namedItem('online').checked, archived: venueForm.elements.namedItem('archived').checked };
+}
+function mapsUrl(venue) {
+  const location = venue.location.trim() || venue.address.trim();
+  return !venue.online && location ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location) : '';
+}
+function updateMapPreview() {
+  const venue = venueValue(), url = mapsUrl(venue), link = $('venue-map-preview');
+  link.hidden = !url; if (url) link.href = url; else link.removeAttribute('href');
+  venueForm.elements.namedItem('location').setCustomValidity(!venue.online && !venue.location && !venue.address ? 'Enter an address or map location for a physical venue.' : '');
+}
+venueForm.addEventListener('input', () => { dirty = true; updateMapPreview(); });
+venueForm.addEventListener('change', updateMapPreview);
+venueForm.addEventListener('submit', async event => {
+  event.preventDefault(); $('venue-save').disabled = true; status('Saving venue…');
+  try {
+    await api('/api/venues', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(venueValue()) });
+    dirty = false; if (await venueOverview()) status('Venue saved. All linked dates use its updated information.');
+  } catch (error) { status(error.message); } finally { $('venue-save').disabled = false; }
+});
+$('new-venue').onclick = () => editVenue();
+$('venue-back').onclick = $('venue-cancel').onclick = () => { if (discardChanges()) venueOverview(); };
 start();

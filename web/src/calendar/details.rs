@@ -34,7 +34,7 @@ pub fn EventDetails() -> impl IntoView {
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                                 </button>
                             </div>
-                            <h2 class="details__title">{text::title(locale, &event)}</h2>
+                            <h2 class="details__title">{text::title(locale, &event).to_owned()}</h2>
                             <p class="details__description">{text::description(locale, &event)}</p>
                             <dl class="details__facts">
                                 <div>
@@ -51,7 +51,7 @@ pub fn EventDetails() -> impl IntoView {
                                         {venue.address.map(|address| view! { <span class="muted">{address}</span> })}
                                     </dd>
                                 </div>
-                                <p class="details__repeat">{text::repeat(locale, &event)}</p>
+                                <p class="details__repeat">{text::repeat(locale, &event).to_owned()}</p>
                             </dl>
                             <button class="button button--primary" on:click=move |_| state.download(std::slice::from_ref(&add), add.day.year, true)>
                                 {state.pick("Add to my calendar", "Aan mijn agenda toevoegen")}
@@ -66,7 +66,7 @@ pub fn EventDetails() -> impl IntoView {
                                             </a>
                                         }
                                     })}
-                                <a class="button" href=event.website() target="_blank" rel="noopener">
+                                <a class="button" href=event.website().to_owned() target="_blank" rel="noopener">
                                     {state.pick("Website", "Website")}
                                 </a>
                             </div>

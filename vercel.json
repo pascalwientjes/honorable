@@ -4,15 +4,79 @@
   "buildCommand": "bash scripts/vercel-build.sh",
   "outputDirectory": "dist",
   "redirects": [
-    { "source": "/life-counter.html", "destination": "/life-counter/", "permanent": false },
-    { "source": "/life-counter", "destination": "/life-counter/", "permanent": false },
-    { "source": "/manager.html", "destination": "/manager/", "permanent": false },
-    { "source": "/manager", "destination": "/manager/", "permanent": false }
+    {
+      "source": "/life-counter.html",
+      "destination": "/life-counter/",
+      "permanent": false
+    },
+    {
+      "source": "/life-counter",
+      "destination": "/life-counter/",
+      "permanent": false
+    },
+    {
+      "source": "/manager.html",
+      "destination": "/manager/",
+      "permanent": false
+    },
+    {
+      "source": "/manager",
+      "destination": "/manager/",
+      "permanent": false
+    },
+    {
+      "source": "/swu-beheer",
+      "destination": "/swu-beheer/",
+      "permanent": false
+    }
   ],
   "headers": [
     {
       "source": "/(sw\\.js|life-counter/sw\\.js|manager/sw\\.js)",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/swu-beheer/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/api/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
     }
   ]
 }

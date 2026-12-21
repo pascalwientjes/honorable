@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 
 use super::agenda::group_class;
-use super::schedule::{self, Group};
+use super::schedule::Group;
 use super::{Calendar, keep_focus, text};
 use crate::i18n::Locale;
 
@@ -14,13 +14,15 @@ pub fn ExportSheet() -> impl IntoView {
     let year = RwSignal::new(state.today.year);
     let events = Memo::new(move |_| {
         let picked = picked.get();
-        schedule::year_events(year.get())
+        state
+            .year_events(year.get())
             .into_iter()
             .filter(|e| picked.contains(&e.kind.group()))
             .collect::<Vec<_>>()
     });
     let count_of = move |group: Group| {
-        schedule::year_events(year.get())
+        state
+            .year_events(year.get())
             .iter()
             .filter(|e| e.kind.group() == group)
             .count()

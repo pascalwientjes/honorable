@@ -1,0 +1,553 @@
+{
+  "version": "calendar-database-v1",
+  "series": [
+    {
+      "id": "gamerz-twin-suns-second",
+      "date": "2020-01-10",
+      "kind": "TwinSuns",
+      "venue": "GamerzParadize",
+      "titleEn": "Twin Suns Tournament",
+      "titleNl": "Twin Suns-toernooi",
+      "descriptionEn": "Second Friday tournament night at GamerzParadize",
+      "descriptionNl": "Toernooiavond op de tweede vrijdag bij GamerzParadize",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://gamerzparadize.nl/",
+      "deleted": false,
+      "recurrence": {
+        "frequency": "monthly",
+        "interval": 1,
+        "until": "",
+        "weekdays": [
+          5
+        ],
+        "monthMode": "weekday",
+        "monthWeeks": [
+          2
+        ],
+        "resetYearly": false,
+        "weekOffset": 0
+      },
+      "idPrefix": "twin-suns",
+      "identity": {
+        "date": "2020-01-10",
+        "recurrence": {
+          "frequency": "monthly",
+          "interval": 1,
+          "until": "",
+          "weekdays": [
+            5
+          ],
+          "monthMode": "weekday",
+          "monthWeeks": [
+            2
+          ],
+          "resetYearly": false,
+          "weekOffset": 0
+        }
+      }
+    },
+    {
+      "id": "gamerz-twin-suns-fourth",
+      "date": "2020-01-24",
+      "kind": "TwinSuns",
+      "venue": "GamerzParadize",
+      "titleEn": "Twin Suns Tournament",
+      "titleNl": "Twin Suns-toernooi",
+      "descriptionEn": "Fourth Friday tournament night at GamerzParadize",
+      "descriptionNl": "Toernooiavond op de vierde vrijdag bij GamerzParadize",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://gamerzparadize.nl/",
+      "deleted": false,
+      "recurrence": {
+        "frequency": "monthly",
+        "interval": 1,
+        "until": "",
+        "weekdays": [
+          5
+        ],
+        "monthMode": "weekday",
+        "monthWeeks": [
+          4
+        ],
+        "resetYearly": false,
+        "weekOffset": 0
+      },
+      "idPrefix": "twin-suns",
+      "identity": {
+        "date": "2020-01-24",
+        "recurrence": {
+          "frequency": "monthly",
+          "interval": 1,
+          "until": "",
+          "weekdays": [
+            5
+          ],
+          "monthMode": "weekday",
+          "monthWeeks": [
+            4
+          ],
+          "resetYearly": false,
+          "weekOffset": 0
+        }
+      }
+    },
+    {
+      "id": "gamerz-premier",
+      "date": "2020-01-03",
+      "kind": "Premier",
+      "venue": "GamerzParadize",
+      "titleEn": "Premier Tournament",
+      "titleNl": "Premier-toernooi",
+      "descriptionEn": "Premier tournament night at GamerzParadize",
+      "descriptionNl": "Premier-toernooiavond bij GamerzParadize",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://gamerzparadize.nl/",
+      "deleted": false,
+      "recurrence": {
+        "frequency": "monthly",
+        "interval": 1,
+        "until": "",
+        "weekdays": [
+          5
+        ],
+        "monthMode": "weekday",
+        "monthWeeks": [
+          1,
+          3,
+          5
+        ],
+        "resetYearly": false,
+        "weekOffset": 0
+      },
+      "idPrefix": "premier",
+      "identity": {
+        "date": "2020-01-03",
+        "recurrence": {
+          "frequency": "monthly",
+          "interval": 1,
+          "until": "",
+          "weekdays": [
+            5
+          ],
+          "monthMode": "weekday",
+          "monthWeeks": [
+            1,
+            3,
+            5
+          ],
+          "resetYearly": false,
+          "weekOffset": 0
+        }
+      }
+    },
+    {
+      "id": "spelkwartier-rotation-1",
+      "date": "2020-01-01",
+      "kind": "Premier",
+      "venue": "Spelkwartier",
+      "titleEn": "Premier Tournament",
+      "titleNl": "Premier-toernooi",
+      "descriptionEn": "Wednesday Premier tournament",
+      "descriptionNl": "Premier-toernooi op woensdag",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://spelkwartier.nl/",
+      "deleted": false,
+      "recurrence": {
+        "frequency": "weekly",
+        "interval": 4,
+        "until": "",
+        "weekdays": [
+          3
+        ],
+        "monthMode": "day",
+        "monthWeeks": [
+          1
+        ],
+        "resetYearly": true,
+        "weekOffset": 0
+      },
+      "idPrefix": "spelkwartier",
+      "identity": {
+        "date": "2020-01-01",
+        "recurrence": {
+          "frequency": "weekly",
+          "interval": 4,
+          "until": "",
+          "weekdays": [
+            3
+          ],
+          "monthMode": "day",
+          "monthWeeks": [
+            1
+          ],
+          "resetYearly": true,
+          "weekOffset": 0
+        }
+      }
+    },
+    {
+      "id": "spelkwartier-rotation-2",
+      "date": "2020-01-08",
+      "kind": "TwinSuns",
+      "venue": "Spelkwartier",
+      "titleEn": "Twin Suns Tournament",
+      "titleNl": "Twin Suns-toernooi",
+      "descriptionEn": "Wednesday Twin Suns tournament",
+      "descriptionNl": "Twin Suns-toernooi op woensdag",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://spelkwartier.nl/",
+      "deleted": false,
+      "recurrence": {
+        "frequency": "weekly",
+        "interval": 4,
+        "until": "",
+        "weekdays": [
+          3
+        ],
+        "monthMode": "day",
+        "monthWeeks": [
+          1
+        ],
+        "resetYearly": true,
+        "weekOffset": 1
+      },
+      "idPrefix": "spelkwartier",
+      "identity": {
+        "date": "2020-01-08",
+        "recurrence": {
+          "frequency": "weekly",
+          "interval": 4,
+          "until": "",
+          "weekdays": [
+            3
+          ],
+          "monthMode": "day",
+          "monthWeeks": [
+            1
+          ],
+          "resetYearly": true,
+          "weekOffset": 1
+        }
+      }
+    },
+    {
+      "id": "spelkwartier-rotation-3",
+      "date": "2020-01-15",
+      "kind": "Premier",
+      "venue": "Spelkwartier",
+      "titleEn": "Premier Tournament",
+      "titleNl": "Premier-toernooi",
+      "descriptionEn": "Wednesday Premier tournament",
+      "descriptionNl": "Premier-toernooi op woensdag",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://spelkwartier.nl/",
+      "deleted": false,
+      "recurrence": {
+        "frequency": "weekly",
+        "interval": 4,
+        "until": "",
+        "weekdays": [
+          3
+        ],
+        "monthMode": "day",
+        "monthWeeks": [
+          1
+        ],
+        "resetYearly": true,
+        "weekOffset": 2
+      },
+      "idPrefix": "spelkwartier",
+      "identity": {
+        "date": "2020-01-15",
+        "recurrence": {
+          "frequency": "weekly",
+          "interval": 4,
+          "until": "",
+          "weekdays": [
+            3
+          ],
+          "monthMode": "day",
+          "monthWeeks": [
+            1
+          ],
+          "resetYearly": true,
+          "weekOffset": 2
+        }
+      }
+    },
+    {
+      "id": "spelkwartier-rotation-4",
+      "date": "2020-01-22",
+      "kind": "Draft",
+      "venue": "Spelkwartier",
+      "titleEn": "Draft Night",
+      "titleNl": "Draftavond",
+      "descriptionEn": "Wednesday draft night",
+      "descriptionNl": "Draftavond op woensdag",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://spelkwartier.nl/",
+      "deleted": false,
+      "recurrence": {
+        "frequency": "weekly",
+        "interval": 4,
+        "until": "",
+        "weekdays": [
+          3
+        ],
+        "monthMode": "day",
+        "monthWeeks": [
+          1
+        ],
+        "resetYearly": true,
+        "weekOffset": 3
+      },
+      "idPrefix": "spelkwartier",
+      "identity": {
+        "date": "2020-01-22",
+        "recurrence": {
+          "frequency": "weekly",
+          "interval": 4,
+          "until": "",
+          "weekdays": [
+            3
+          ],
+          "monthMode": "day",
+          "monthWeeks": [
+            1
+          ],
+          "resetYearly": true,
+          "weekOffset": 3
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "id": "regional-2026-10-30",
+      "date": "2026-10-30",
+      "kind": "Regional",
+      "venue": "Jaarbeurs",
+      "titleEn": "Utrecht Regional Championship",
+      "titleNl": "Regional Championship Utrecht",
+      "descriptionEn": "Utrecht Regional Championship · Day 1",
+      "descriptionNl": "Regional Championship Utrecht · dag 1",
+      "start": "",
+      "end": "",
+      "url": "https://www.fanfinity.gg/event/star-wars-unlimited-regional-championship-utrecht-2026/",
+      "deleted": false
+    },
+    {
+      "id": "regional-2026-10-31",
+      "date": "2026-10-31",
+      "kind": "Regional",
+      "venue": "Jaarbeurs",
+      "titleEn": "Utrecht Regional Championship",
+      "titleNl": "Regional Championship Utrecht",
+      "descriptionEn": "Utrecht Regional Championship · Day 2",
+      "descriptionNl": "Regional Championship Utrecht · dag 2",
+      "start": "",
+      "end": "",
+      "url": "https://www.fanfinity.gg/event/star-wars-unlimited-regional-championship-utrecht-2026/",
+      "deleted": false
+    },
+    {
+      "id": "regional-2026-11-01",
+      "date": "2026-11-01",
+      "kind": "Regional",
+      "venue": "Jaarbeurs",
+      "titleEn": "Utrecht Regional Championship",
+      "titleNl": "Regional Championship Utrecht",
+      "descriptionEn": "Utrecht Regional Championship · Day 3",
+      "descriptionNl": "Regional Championship Utrecht · dag 3",
+      "start": "",
+      "end": "",
+      "url": "https://www.fanfinity.gg/event/star-wars-unlimited-regional-championship-utrecht-2026/",
+      "deleted": false
+    },
+    {
+      "id": "icons-release-2026-11-20",
+      "date": "2026-11-20",
+      "kind": "Release",
+      "venue": "Online",
+      "titleEn": "Unlimited: Icons 2026 Release",
+      "titleNl": "Release Unlimited: Icons 2026",
+      "descriptionEn": "Star Wars Unlimited Icons 2026 set release",
+      "descriptionNl": "Release van de Star Wars Unlimited-set Icons 2026",
+      "start": "",
+      "end": "",
+      "url": "https://starwarsunlimited.com/articles/unlimited-icons",
+      "deleted": false
+    },
+    {
+      "id": "free-twin-suns-2026-12-18",
+      "date": "2026-12-18",
+      "kind": "TwinSuns",
+      "venue": "GamerzParadize",
+      "titleEn": "Free Twin Suns Tournament",
+      "titleNl": "Gratis Twin Suns-toernooi",
+      "descriptionEn": "Free entry: a thank-you to the community for collecting the empty cans",
+      "descriptionNl": "Gratis deelname: een bedankje aan de community voor het sparen van de lege blikjes",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://gamerzparadize.nl/",
+      "deleted": false
+    },
+    {
+      "id": "legacy-prerelease-gamerzparadize-2027-02-05",
+      "date": "2027-02-05",
+      "kind": "Prerelease",
+      "venue": "GamerzParadize",
+      "titleEn": "Legacy of Skywalker Prerelease",
+      "titleNl": "Prerelease Legacy of Skywalker",
+      "descriptionEn": "Legacy of Skywalker prerelease · registration 18:00, deckbuilding 18:30, tournament 19:00",
+      "descriptionNl": "Prerelease van Legacy of Skywalker · inschrijven 18:00, decks bouwen 18:30, toernooi 19:00",
+      "start": "18:00",
+      "end": "22:00",
+      "url": "https://www.facebook.com/events/1715521903539502",
+      "deleted": false
+    },
+    {
+      "id": "legacy-prerelease-spelkwartier-2027-02-10",
+      "date": "2027-02-10",
+      "kind": "Prerelease",
+      "venue": "Spelkwartier",
+      "titleEn": "Legacy of Skywalker Prerelease",
+      "titleNl": "Prerelease Legacy of Skywalker",
+      "descriptionEn": "Legacy of Skywalker prerelease · date not confirmed yet",
+      "descriptionNl": "Prerelease van Legacy of Skywalker · datum nog niet bevestigd",
+      "start": "18:30",
+      "end": "22:30",
+      "url": "https://spelkwartier.nl/",
+      "deleted": false
+    },
+    {
+      "id": "legacy-release-2027-02-12",
+      "date": "2027-02-12",
+      "kind": "Release",
+      "venue": "Online",
+      "titleEn": "Legacy of Skywalker Release",
+      "titleNl": "Release Legacy of Skywalker",
+      "descriptionEn": "Star Wars Unlimited Legacy of Skywalker set release",
+      "descriptionNl": "Release van de Star Wars Unlimited-set Legacy of Skywalker",
+      "start": "",
+      "end": "",
+      "url": "https://starwarsunlimited.com/articles/legacy-of-skywalker",
+      "deleted": false
+    },
+    {
+      "id": "premier-2026-10-30",
+      "date": "2026-10-30",
+      "kind": "Premier",
+      "venue": "GamerzParadize",
+      "titleEn": "Premier Tournament",
+      "titleNl": "Premier-toernooi",
+      "descriptionEn": "Premier tournament night at GamerzParadize",
+      "descriptionNl": "Premier-toernooiavond bij GamerzParadize",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://gamerzparadize.nl/",
+      "deleted": true,
+      "seriesId": "gamerz-premier",
+      "occurrenceDate": "2026-10-30",
+      "repeatEn": "Every 1 month(s)",
+      "repeatNl": "Elke 1 maand(en)"
+    },
+    {
+      "id": "premier-2026-12-18",
+      "date": "2026-12-18",
+      "kind": "Premier",
+      "venue": "GamerzParadize",
+      "titleEn": "Premier Tournament",
+      "titleNl": "Premier-toernooi",
+      "descriptionEn": "Premier tournament night at GamerzParadize",
+      "descriptionNl": "Premier-toernooiavond bij GamerzParadize",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://gamerzparadize.nl/",
+      "deleted": true,
+      "seriesId": "gamerz-premier",
+      "occurrenceDate": "2026-12-18",
+      "repeatEn": "Every 1 month(s)",
+      "repeatNl": "Elke 1 maand(en)"
+    },
+    {
+      "id": "twin-suns-2026-12-25",
+      "date": "2026-12-25",
+      "kind": "TwinSuns",
+      "venue": "GamerzParadize",
+      "titleEn": "Twin Suns Tournament",
+      "titleNl": "Twin Suns-toernooi",
+      "descriptionEn": "Fourth Friday tournament night at GamerzParadize",
+      "descriptionNl": "Toernooiavond op de vierde vrijdag bij GamerzParadize",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://gamerzparadize.nl/",
+      "deleted": true,
+      "seriesId": "gamerz-twin-suns-fourth",
+      "occurrenceDate": "2026-12-25",
+      "repeatEn": "Every 1 month(s)",
+      "repeatNl": "Elke 1 maand(en)"
+    },
+    {
+      "id": "premier-2027-01-01",
+      "date": "2027-01-01",
+      "kind": "Premier",
+      "venue": "GamerzParadize",
+      "titleEn": "Premier Tournament",
+      "titleNl": "Premier-toernooi",
+      "descriptionEn": "Premier tournament night at GamerzParadize",
+      "descriptionNl": "Premier-toernooiavond bij GamerzParadize",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://gamerzparadize.nl/",
+      "deleted": true,
+      "seriesId": "gamerz-premier",
+      "occurrenceDate": "2027-01-01",
+      "repeatEn": "Every 1 month(s)",
+      "repeatNl": "Elke 1 maand(en)"
+    },
+    {
+      "id": "premier-2027-02-05",
+      "date": "2027-02-05",
+      "kind": "Premier",
+      "venue": "GamerzParadize",
+      "titleEn": "Premier Tournament",
+      "titleNl": "Premier-toernooi",
+      "descriptionEn": "Premier tournament night at GamerzParadize",
+      "descriptionNl": "Premier-toernooiavond bij GamerzParadize",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://gamerzparadize.nl/",
+      "deleted": true,
+      "seriesId": "gamerz-premier",
+      "occurrenceDate": "2027-02-05",
+      "repeatEn": "Every 1 month(s)",
+      "repeatNl": "Elke 1 maand(en)"
+    },
+    {
+      "id": "spelkwartier-2027-02-10",
+      "date": "2027-02-10",
+      "kind": "TwinSuns",
+      "venue": "Spelkwartier",
+      "titleEn": "Twin Suns Tournament",
+      "titleNl": "Twin Suns-toernooi",
+      "descriptionEn": "Wednesday Twin Suns tournament",
+      "descriptionNl": "Twin Suns-toernooi op woensdag",
+      "start": "19:00",
+      "end": "23:00",
+      "url": "https://spelkwartier.nl/",
+      "deleted": true,
+      "seriesId": "spelkwartier-rotation-2",
+      "occurrenceDate": "2027-02-10",
+      "repeatEn": "Every 4 week(s)",
+      "repeatNl": "Elke 4 week/weken"
+    }
+  ]
+}

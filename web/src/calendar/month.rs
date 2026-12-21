@@ -71,7 +71,7 @@ pub fn MonthView() -> impl IntoView {
                 {WEEK.map(|weekday| view! { <span class="label">{move || text::weekday_short(state.locale(), weekday)}</span> })}
             </div>
             <div class="month__grid" data-direction=direction>
-                <For each=move || cells.get() key=|cell| (cell.day, cell.events.iter().map(|e| e.id.clone()).collect::<Vec<_>>()) let:cell>
+                <For each=move || cells.get() key=|cell| (cell.day, cell.events.clone()) let:cell>
                     <MonthCell cell=cell />
                 </For>
             </div>

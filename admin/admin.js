@@ -1,0 +1,187 @@
+const $ = id => document.getElementById(id);
+const form = $('event-form');
+const eventFields = ['date', 'kind', 'venue', 'titleEn', 'titleNl', 'descriptionEn', 'descriptionNl', 'start', 'end', 'url'];
+let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let series = [], editing = null, selectedOccurrence = null, editingSeries = false, dirty = false, renderId = 0;
+async function api(url, options = {}) {
+  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'The request failed.');
+  return data;
+}
+function show(id) {
+  for (const section of ['login', 'mfa', 'overview', 'editor']) $(section).hidden = section !== id;
+}
+function status(message = '') { $('status').textContent = message; }
+const dateString = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+async function start() {
+  if (new URLSearchParams(location.search).has('error')) status('Sign-in failed or this account is not an approved administrator.');
+  try {
+    const user = await api('/api/auth/session');
+    $('signout').hidden = false;
+    if (!user.verified) { show('mfa'); status(); return; }
+    await overview();
+  } catch (error) {
+    show('login');
+    if (!location.search) status(error.message === 'Please sign in.' ? '' : error.message);
+  }
+}
+async function overview() { show('overview'); await render(); }
+async function render() {
+  const requestId = ++renderId, displayMonth = new Date(month);
+  status('Loading dates…');
+  $('month').textContent = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  $('jump').value = dateString(month).slice(0, 7);
+  $('grid').replaceChildren(); $('series-list').replaceChildren();
+  $('prev').disabled = month.getFullYear() === 2020 && month.getMonth() === 0;
+  $('next').disabled = month.getFullYear() === 2100 && month.getMonth() === 11;
+  const first = new Date(displayMonth); first.setDate(1 - (first.getDay() + 6) % 7);
+  const last = new Date(first); last.setDate(last.getDate() + 41);
+  const from = dateString(first) < '2020-01-01' ? '2020-01-01' : dateString(first);
+  const to = dateString(last) > '2100-12-31' ? '2100-12-31' : dateString(last);
+  try {
+    const [events, masters] = await Promise.all([
+      api(`/api/events?${new URLSearchParams({ from, to, includeCancelled: '1' })}`),
+      api('/api/series'),
+    ]);
+    if (requestId !== renderId) return false;
+    series = masters;
+    for (let i = 0; i < 42; i++) {
+      const date = new Date(first); date.setDate(first.getDate() + i);
+      const day = dateString(date), cell = document.createElement('div');
+      cell.className = 'day' + (date.getMonth() !== displayMonth.getMonth() ? ' outside' : '') + (day === dateString(new Date()) ? ' current' : '');
+      const add = document.createElement('button');
+      add.type = 'button'; add.className = 'day-number'; add.textContent = date.getDate();
+      add.setAttribute('aria-label', `Add date on ${day}`);
+      add.disabled = date.getFullYear() < 2020 || date.getFullYear() > 2100;
+      add.onclick = () => edit(null, day); cell.append(add);
+      for (const event of events.filter(e => e.date === day).sort((a, b) => a.start.localeCompare(b.start))) {
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = `event ${event.kind}${event.deleted ? ' cancelled' : ''}`;
+        button.textContent = (event.deleted ? 'Cancelled · ' : '') + (event.seriesId ? '↻ ' : '') + event.titleEn;
+        const detail = document.createElement('small');
+        detail.textContent = `${event.start || 'All day'} · ${event.venue}`;
+        button.append(detail); button.onclick = () => edit(event); cell.append(button);
+      }
+      $('grid').append(cell);
+    }
+    for (const master of series) {
+      const row = document.createElement('div'); row.className = `series-row${master.deleted ? ' cancelled' : ''}`;
+      const text = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('p');
+      title.textContent = (master.deleted ? 'Cancelled · ' : '') + master.titleEn;
+      detail.textContent = `${master.venue} · Every ${master.recurrence.interval} ${({ daily: 'day(s)', weekly: 'week(s)', monthly: 'month(s)', yearly: 'year(s)' })[master.recurrence.frequency]} · From ${master.date}${master.recurrence.until ? ' until ' + master.recurrence.until : ' · No end date'}`;
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Edit series';
+      button.onclick = () => editMaster(master);
+      text.append(title, detail); row.append(text, button); $('series-list').append(row);
+    }
+    if (!series.length) $('series-list').textContent = 'No recurring series yet.';
+    status(); return true;
+  } catch (error) {
+    if (requestId === renderId) status(`Could not load dates: ${error.message}`);
+    return false;
+  }
+}
+function defaults(day) {
+  return { id: crypto.randomUUID(), date: day, kind: 'TwinSuns', venue: 'GamerzParadize', titleEn: '', titleNl: '', descriptionEn: '', descriptionNl: '', start: '19:00', end: '23:00', url: '', deleted: false };
+}
+function fill(event) {
+  editing = { ...event }; form.reset();
+  for (const field of eventFields) form.elements.namedItem(field).value = event[field] || '';
+  form.elements.deleted.checked = event.deleted;
+  const weekday = new Date(event.date + 'T12:00:00').getDay();
+  const rule = event.recurrence || { frequency: 'none', interval: 1, until: '', weekdays: [weekday], monthMode: 'day', monthWeeks: [Math.ceil(Number(event.date.slice(8)) / 7)], resetYearly: false, weekOffset: 0 };
+  for (const field of ['frequency', 'interval', 'until', 'monthMode']) form.elements.namedItem(field).value = rule[field];
+  form.elements.resetYearly.checked = rule.resetYearly;
+  form.elements.weekOffset.value = rule.weekOffset + 1;
+  for (const field of ['weekdays', 'monthWeeks']) {
+    for (const input of form.querySelectorAll(`input[name="${field}"]`)) input.checked = rule[field].includes(Number(input.value));
+  }
+  form.elements.frequency.querySelector('option[value="none"]').disabled = editingSeries;
+  $('editor-title').textContent = editingSeries ? 'Edit recurring series' : selectedOccurrence ? 'Edit occurrence' : event.titleEn ? 'Edit date' : 'New date';
+  $('cancel-label').textContent = editingSeries ? 'Cancel this entire series (hide all its dates and exceptions)' : 'Cancel this date (hide it from the public calendar)';
+  $('repeat-controls').hidden = Boolean(selectedOccurrence) && !editingSeries;
+  $('occurrence-hint').hidden = !selectedOccurrence || editingSeries;
+  updateRuleControls();
+  dirty = false; status(); show('editor'); form.elements.date.focus();
+}
+function edit(event, day = dateString(new Date())) {
+  selectedOccurrence = event?.seriesId ? event : null;
+  editingSeries = false;
+  $('scope-wrap').hidden = !selectedOccurrence;
+  $('scope').value = 'occurrence';
+  fill(event || defaults(day));
+}
+function editMaster(master) {
+  selectedOccurrence = null; editingSeries = true;
+  $('scope-wrap').hidden = true; fill(master);
+}
+function updateRuleControls() {
+  const frequency = form.elements.frequency.value, monthlyWeekday = frequency === 'monthly' && form.elements.monthMode.value === 'weekday';
+  $('recurrence-options').hidden = frequency === 'none';
+  $('recurrence-options').disabled = frequency === 'none';
+  $('interval-unit').textContent = { daily: 'days', weekly: 'weeks', monthly: 'months', yearly: 'years' }[frequency] || '';
+  $('monthly-options').hidden = frequency !== 'monthly';
+  $('weekday-options').hidden = frequency !== 'weekly' && !monthlyWeekday;
+  $('month-week-options').hidden = !monthlyWeekday;
+  $('annual-options').hidden = frequency !== 'weekly';
+  form.elements.weekOffset.disabled = frequency !== 'weekly' || !form.elements.resetYearly.checked;
+  form.elements.weekOffset.max = form.elements.interval.value;
+  $('cycle-offset').hidden = !form.elements.resetYearly.checked;
+  form.elements.until.min = form.elements.date.value;
+}
+$('scope').onchange = () => {
+  const mode = $('scope').value;
+  if (dirty && !confirm('Discard current changes and switch editing scope?')) { $('scope').value = editingSeries ? 'series' : 'occurrence'; return; }
+  const master = series.find(s => s.id === selectedOccurrence?.seriesId);
+  if (!master) { status('Reload the calendar to edit this series.'); $('scope').value = 'occurrence'; return; }
+  editingSeries = mode === 'series';
+  fill(editingSeries ? master : selectedOccurrence);
+};
+function back() { if (dirty && !confirm('Discard your unsaved changes?')) return; dirty = false; show('overview'); status(); }
+form.addEventListener('input', () => { dirty = true; updateRuleControls(); });
+form.addEventListener('change', updateRuleControls);
+window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+form.addEventListener('submit', async event => {
+  event.preventDefault(); $('save').disabled = true; status('Saving…');
+  try {
+    const value = { id: editing.id, ...Object.fromEntries(eventFields.map(field => [field, form.elements.namedItem(field).value])), deleted: form.elements.deleted.checked };
+    const frequency = form.elements.frequency.value;
+    const recurring = !selectedOccurrence || editingSeries;
+    const isSeries = recurring && frequency !== 'none';
+    if (isSeries) {
+      const checkedNumbers = name => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map(input => Number(input.value));
+      value.recurrence = { frequency, interval: Number(form.elements.interval.value), until: form.elements.until.value,
+        weekdays: checkedNumbers('weekdays'), monthMode: form.elements.monthMode.value, monthWeeks: checkedNumbers('monthWeeks'),
+        resetYearly: frequency === 'weekly' && form.elements.resetYearly.checked, weekOffset: frequency === 'weekly' && form.elements.resetYearly.checked ? Number(form.elements.weekOffset.value) - 1 : 0 };
+    } else if (selectedOccurrence) {
+      value.seriesId = selectedOccurrence.seriesId; value.occurrenceDate = selectedOccurrence.occurrenceDate;
+    }
+    await api(isSeries ? '/api/series' : '/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
+    dirty = false;
+    // Series often started years ago; keep the month the administrator was viewing.
+    if (!editingSeries) month = new Date(Number(value.date.slice(0, 4)), Number(value.date.slice(5, 7)) - 1, 1);
+    show('overview');
+    if (await render()) status(isSeries ? 'Recurring series saved. Individual exceptions are kept.' : 'Date saved.');
+  } catch (error) { status(error.message); } finally { $('save').disabled = false; }
+});
+$('otp').addEventListener('submit', async event => {
+  event.preventDefault(); const button = event.currentTarget.querySelector('button'); button.disabled = true;
+  try {
+    await api('/api/auth/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: new FormData(event.currentTarget).get('code') }) });
+    await overview();
+  } catch (error) { status(error.message); } finally { button.disabled = false; }
+});
+$('signout').onclick = async () => {
+  if (dirty && !confirm('Discard changes and sign out?')) return;
+  try { await api('/api/auth/session', { method: 'DELETE' }); dirty = false; location.replace('/swu-beheer/'); } catch (error) { status(error.message); }
+};
+$('prev').onclick = () => { month.setMonth(month.getMonth() - 1); render(); };
+$('next').onclick = () => { month.setMonth(month.getMonth() + 1); render(); };
+$('today').onclick = () => { month = new Date(new Date().getFullYear(), new Date().getMonth(), 1); render(); };
+$('jump').onchange = event => {
+  if (/^(20\d\d|2100)-(0[1-9]|1[0-2])$/.test(event.target.value) && event.target.value >= '2020-01') { month = new Date(event.target.value + '-01T12:00:00'); render(); }
+};
+$('new').onclick = () => edit(null);
+$('new-series').onclick = () => { edit(null); form.elements.frequency.value = 'weekly'; updateRuleControls(); };
+$('back').onclick = back; $('cancel').onclick = back;
+start();

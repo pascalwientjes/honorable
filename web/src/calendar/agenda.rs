@@ -78,7 +78,7 @@ pub fn AgendaView() -> impl IntoView {
             </div>
             <For
                 each=groups
-                key=|(title, items)| (title.clone(), items.iter().map(|e| e.id.clone()).collect::<Vec<_>>())
+                key=|(title, items)| (title.clone(), items.clone())
                 let:group
             >
                 <div class="agenda__month">
@@ -133,7 +133,7 @@ fn NextUp(event: Event) -> impl IntoView {
                 <span class="visually-hidden">{move || text::long_date(state.locale(), day)}</span>
                 <strong class="next-up__title">{
                     let event = event.clone();
-                    move || text::title(state.locale(), &event)
+                    move || text::title(state.locale(), &event).to_owned()
                 }</strong>
                 <span class="muted">
                     {
@@ -174,7 +174,7 @@ pub fn EventRow(event: Event) -> impl IntoView {
                     <i class=format!("dot {}", group_class(kind.group())) aria-hidden="true"></i>
                     <strong>{
                         let event = event.clone();
-                        move || text::title(state.locale(), &event)
+                        move || text::title(state.locale(), &event).to_owned()
                     }</strong>
                 </span>
                 <span class="muted">{time} " · " {venue}</span>

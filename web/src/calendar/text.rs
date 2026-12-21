@@ -107,7 +107,14 @@ pub fn day_title(locale: Locale, day: Day) -> String {
     )
 }
 
-pub fn title(locale: Locale, event: &Event) -> &'static str {
+pub fn title(locale: Locale, event: &Event) -> &str {
+    if let Some(e) = &event.custom {
+        return if locale == Locale::Nl {
+            &e.title_nl
+        } else {
+            &e.title_en
+        };
+    }
     match (event.detail, locale) {
         (Detail::FreeTwinSuns, Locale::En) => return "Free Twin Suns Tournament",
         (Detail::FreeTwinSuns, Locale::Nl) => return "Gratis Twin Suns-toernooi",
@@ -170,6 +177,13 @@ pub fn kind_label(locale: Locale, kind: Kind) -> &'static str {
 
 /// The description the old calendar gave each event, in either language.
 pub fn description(locale: Locale, event: &Event) -> String {
+    if let Some(e) = &event.custom {
+        return if locale == Locale::Nl {
+            e.description_nl.clone()
+        } else {
+            e.description_en.clone()
+        };
+    }
     match (event.detail, locale) {
         (Detail::FridayTwinSuns { second }, Locale::En) => {
             format!(
@@ -230,7 +244,19 @@ pub fn description(locale: Locale, event: &Event) -> String {
 }
 
 /// How the event comes back, for the details.
-pub fn repeat(locale: Locale, event: &Event) -> &'static str {
+pub fn repeat(locale: Locale, event: &Event) -> &str {
+    if let Some(e) = &event.custom {
+        let repeat = if locale == Locale::Nl {
+            &e.repeat_nl
+        } else {
+            &e.repeat_en
+        };
+        return if repeat.is_empty() {
+            locale.pick("Once", "Eenmalig")
+        } else {
+            repeat
+        };
+    }
     match (event.detail, locale) {
         (Detail::FridayTwinSuns { .. }, Locale::En) => {
             "Every second and fourth Friday of the month"
@@ -265,7 +291,7 @@ pub fn repeat(locale: Locale, event: &Event) -> &'static str {
 
 /// "19:00–23:00" or "All day".
 pub fn time(locale: Locale, event: &Event) -> String {
-    match event.time {
+    match event.timing() {
         Some((start, end)) => format!("{start}–{end}"),
         None => locale.pick("All day", "Hele dag").into(),
     }

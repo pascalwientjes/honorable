@@ -5,6 +5,8 @@ mod agenda;
 mod details;
 mod export;
 mod ics;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod legacy;
 mod month;
 pub mod schedule;
 mod text;
@@ -12,6 +14,7 @@ mod text;
 use leptos::ev;
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 use wasm_bindgen::JsCast;
 
@@ -48,6 +51,8 @@ fn all_groups() -> Vec<Group> {
 
 #[derive(Clone, Copy)]
 pub struct Calendar {
+    pub events_by_year: RwSignal<HashMap<i32, Vec<schedule::ManagedEvent>>>,
+    requested: RwSignal<HashSet<i32>>,
     pub settings: RwSignal<Settings>,
     pub today: Day,
     pub wide: RwSignal<bool>,
@@ -62,6 +67,56 @@ pub struct Calendar {
 }
 
 impl Calendar {
+    pub fn year_events(&self, year: i32) -> Vec<Event> {
+        if !(2020..=2100).contains(&year) {
+            return Vec::new();
+        }
+        if !self.requested.with_untracked(|years| years.contains(&year)) {
+            self.requested.update(|years| {
+                years.insert(year);
+            });
+            let key = format!("calendar.database.year.v1.{year}");
+            if let Some(raw) = window()
+                .local_storage()
+                .ok()
+                .flatten()
+                .and_then(|s| s.get_item(&key).ok().flatten())
+            {
+                if let Ok(saved) = serde_json::from_str::<Vec<schedule::ManagedEvent>>(&raw) {
+                    self.events_by_year.update(|years| {
+                        years.insert(year, saved);
+                    });
+                }
+            }
+            let state = *self;
+            wasm_bindgen_futures::spawn_local(async move {
+                if let Ok(response) =
+                    gloo_net::http::Request::get(&format!("/api/events?year={year}"))
+                        .send()
+                        .await
+                {
+                    if response.ok() {
+                        if let Ok(events) = response.json::<Vec<schedule::ManagedEvent>>().await {
+                            if let Some(storage) = window().local_storage().ok().flatten() {
+                                if let Ok(raw) = serde_json::to_string(&events) {
+                                    let _ = storage.set_item(&key, &raw);
+                                }
+                            }
+                            state.events_by_year.update(|years| {
+                                years.insert(year, events);
+                            });
+                            return;
+                        }
+                    }
+                }
+                state.show_toast(state.pick("Calendar unavailable. Saved dates are shown when available.", "Agenda niet beschikbaar. Opgeslagen datums worden getoond indien beschikbaar.").into());
+            });
+        }
+        self.events_by_year.with(|years| {
+            schedule::database_events(year, years.get(&year).map(Vec::as_slice).unwrap_or(&[]))
+        })
+    }
+
     pub fn locale(&self) -> Locale {
         self.settings.with(|s| s.locale)
     }
@@ -78,16 +133,14 @@ impl Calendar {
     pub fn events_between(&self, from: Day, to: Day) -> Vec<Event> {
         let groups = self.settings.with(|s| s.groups.clone());
         (from.year..=to.year)
-            .flat_map(schedule::year_events)
+            .flat_map(|year| self.year_events(year))
             .filter(|e| e.day >= from && e.day <= to && groups.contains(&e.kind.group()))
             .collect()
     }
 
     pub fn open_event(&self) -> Option<Event> {
         let (day, id) = self.open.get()?;
-        schedule::year_events(day.year)
-            .into_iter()
-            .find(|e| e.id == id)
+        self.year_events(day.year).into_iter().find(|e| e.id == id)
     }
 
     pub fn show(&self, event: &Event) {
@@ -224,6 +277,8 @@ pub fn CalendarPage() -> impl IntoView {
     let today = today();
     let media = window().match_media(WIDE_QUERY).ok().flatten();
     let state = Calendar {
+        events_by_year: RwSignal::new(HashMap::new()),
+        requested: RwSignal::new(HashSet::new()),
         settings: RwSignal::new(load_settings()),
         today,
         wide: RwSignal::new(media.as_ref().is_some_and(|m| m.matches())),
@@ -235,7 +290,6 @@ pub fn CalendarPage() -> impl IntoView {
         next_toast: StoredValue::new(0),
     };
     provide_context(state);
-
     Effect::new(move |_| {
         let settings = state.settings.get();
         save_settings(&settings);

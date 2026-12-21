@@ -28,7 +28,7 @@ fn compact(day: super::schedule::Day) -> String {
 /// `stamp` is the moment the file is made, in UTC as `YYYYMMDDTHHMMSSZ`.
 fn event_lines(event: &Event, locale: Locale, stamp: &str) -> String {
     let date = compact(event.day);
-    let timing = match event.time {
+    let timing = match event.timing() {
         Some((start, end)) => format!(
             "DTSTART:{date}T{}00\r\nDTEND:{date}T{}00",
             start.replace(':', ""),
@@ -39,8 +39,7 @@ fn event_lines(event: &Event, locale: Locale, stamp: &str) -> String {
             compact(event.day.add_days(1))
         ),
     };
-    let url = event
-        .url
+    let url = Some(event.website())
         .map(|url| format!("\r\nURL:{url}"))
         .unwrap_or_default();
     format!(
@@ -74,7 +73,8 @@ pub fn file_name(year: i32, single: Option<&Event>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::super::schedule::{Day, year_events};
+    use super::super::legacy::year_events;
+    use super::super::schedule::Day;
     use super::*;
 
     #[test]

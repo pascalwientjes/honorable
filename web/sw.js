@@ -11,7 +11,7 @@ const ASSET_CACHE = APP + '-assets-v1';
 const ASSET_HOSTS = ['cdn.starwarsunlimited.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 // Paths with a worker of their own, or no offline copy at all. The calendar's scope is the whole site, so it must
 // leave these alone; an app never skips its own scope.
-const OTHER_PATHS = ['/api/', '/life-counter', '/manager'];
+const OTHER_PATHS = ['/api/', '/swu-beheer', '/schedule/', '/life-counter', '/manager'];
 // The calendar replaces the old site's worker, whose cache it clears.
 const REPLACED_CACHE_PREFIXES = APP === 'calendar' ? ['holotable-shell-'] : [];
 

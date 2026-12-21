@@ -41,3 +41,6 @@ rm -f "$OUT/.trunk-lock" "$OUT/life-counter/.trunk-lock" "$OUT/manager/.trunk-lo
 node "$ROOT/scripts/write-service-worker.mjs" "$OUT" calendar
 node "$ROOT/scripts/write-service-worker.mjs" "$OUT/life-counter" life-counter
 node "$ROOT/scripts/write-service-worker.mjs" "$OUT/manager" manager
+
+# Static admin shell. All calendar data and recurrence rules are read from the database.
+cp -R "$ROOT/admin" "$OUT/swu-beheer"

@@ -1,6 +1,14 @@
 {
   "private": true,
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.2"
+    "@neondatabase/serverless": "^1.0.2",
+    "jose": "^6.1.0",
+    "otpauth": "^9.4.0"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "admin:setup-2fa": "node scripts/admin-setup-2fa.mjs",
+    "calendar:migrate": "node --env-file-if-exists=.env.local scripts/migrate-calendar.mjs"
   }
 }

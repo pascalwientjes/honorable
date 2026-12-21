@@ -29,7 +29,7 @@ trunk serve calendar/index.html --open   # the calendar
 cargo test                               # the tests of all apps
 ```
 
-Offline support is only switched on in release builds. `trunk serve` has no player database (`/api/players` is a Vercel function), so adding a typed name fails there; use **Load 12 demo players** in the manager's menu instead.
+Offline support is only switched on in release builds. `trunk serve` has no Vercel API: the calendar needs `/api/events` and the manager needs `/api/players`. Use `vercel dev` with the built site and the database environment variables for the calendar, or **Load 12 demo players** in the manager's menu to test the manager without an API. Calendar years already fetched from the API are available offline; a first visit requires a connection.
 
 `bash scripts/vercel-build.sh` builds the whole site into `dist/`, as Vercel does.
 
@@ -42,7 +42,7 @@ Deploy the site over HTTPS, open an app on the phone, and choose **Add to Home S
 1. Import this repository into Vercel.
 2. In Vercel, open **Marketplace / Storage**, select the Neon database `neon-charcoal-castle`, and connect it to this project. If it is not connected yet, install Neon and select that existing database.
 3. In **Settings → Environment Variables**, confirm that the connection string is available as `DATABASE_URL` for **Production**, **Preview**, and **Development**. `POSTGRES_URL`, `POSTGRES_DATABASE_URL`, and `POSTGRESS_DATABASE_URL` are also supported.
-4. Push to Git. Vercel installs `@neondatabase/serverless`, deploys `api/players.js` as a serverless function, and runs `scripts/vercel-build.sh` (set in `vercel.json`). That script installs Rust and Trunk, builds the calendar into `dist/`, the life counter into `dist/life-counter/` and the manager into `dist/manager/`. `vercel.json` redirects the old `/life-counter.html` and `/manager.html` to the new apps.
+4. Push to Git. Vercel installs the Node dependencies, deploys the functions in `api/`, and runs `scripts/vercel-build.sh` (set in `vercel.json`). That script installs Rust and Trunk, builds the calendar into `dist/`, the life counter into `dist/life-counter/` and the manager into `dist/manager/`. `vercel.json` redirects the old `/life-counter.html` and `/manager.html` to the new apps.
 5. Open the manager and add a player. The function creates its `players` table automatically on first use.
 
 Do not commit the real connection string. For local development, copy `.env.example` to `.env.local` and fill in the pooled Neon connection string. Vercel environment-variable changes apply to new deployments, so redeploy after changing them.
@@ -59,6 +59,9 @@ The player database is intentionally public: anyone who can open the app can add
 | `web/calendar/` | Page, styles and app manifest of the calendar. |
 | `web/sw.js` | Service worker template of all apps, filled in by `scripts/write-service-worker.mjs`. |
 | `api/players.js` | The shared player database (Vercel function on Neon Postgres). |
+| `admin/` | Calendar and recurring-series administration, deployed at `/swu-beheer/`. |
+| `api/events.js`, `api/series.js`, `api/auth/` | Calendar reads, protected event/series writes and admin authentication. |
+| `server/` | Database setup, one-time calendar migration, recurrence engine and shared API helpers. |
 | `scripts/vercel-build.sh` | Vercel build of the whole site into `dist/`. |
 | `vercel.json` | Build settings, redirects from the old pages and service-worker headers. |
 | `index.html`, `calendar-page.js`, `styles.css`, `manifest.webmanifest`, `sw.js`, `pwa.js`, `manager.html`, `app.js`, `database-ui.js`, `life-counter.html` | The old JavaScript calendar, manager and life counter, kept for reference; they are not deployed. |
@@ -67,8 +70,53 @@ The player database is intentionally public: anyone who can open the app can add
 
 - The tournament is stored under `twin_suns.manager.tournament.v1` in `localStorage`; the old manager's `holotable-session-v1` is read once and left in place.
 - Open tabs follow each other's changes, so two tabs don't overwrite each other.
-- There is no authentication; database add/delete access is intentionally open as requested.
+- Player database add/delete access remains public. Calendar writes require an allowlisted Vercel login and app-level two-factor verification; see Calendar administration below.
 
 ## Keeping this document current
 
 `README.md` is part of the application documentation. Update it whenever a feature, workflow, scoring rule, file structure, or setup requirement changes.
+
+## Calendar administration
+
+Open `/swu-beheer/` for the site admin menu. **Dates** shows a Monday-first month calendar, including the existing recurring schedule and cancelled dates. Select an event to edit it, select a day or **New date** to add one. The editor supports English/Dutch titles and descriptions, date, type, venue, times and an HTTPS link. Leave both times empty for all-day events. Cancel a date with its checkbox; clear it to restore the date. Existing events keep their IDs when moved, including across years.
+
+All dates now come from the Neon database. `calendar_series` stores recurring event templates and interval rules; `calendar_events` stores standalone dates and individual occurrence changes/cancellations. Public views and calendar downloads use expanded occurrences from `/api/events?year=2027` (or `?from=YYYY-MM-DD&to=YYYY-MM-DD`, at most 366 days). Cancelled dates are excluded from public reads; `includeCancelled=1` requires a fully authenticated admin. The public app saves complete years it has fetched for offline use and refreshes them on the next page load. It does not regenerate dates from a hardcoded schedule. Venue choices remain the four existing venues. Edits use last-save-wins when two admins edit the same record.
+
+### Repeat intervals and editing scope
+
+In the date editor, **Repeat** supports daily, weekly, monthly and yearly frequencies with an interval and an optional inclusive end date. Weekly rules can select several weekdays. Monthly rules support either the same day of the month or selected weekdays in weeks 1–5/the last week (for example second and fourth Fridays). Dates that do not exist are skipped. A weekly rule can restart its cycle each January with a chosen cycle week; four rules repeating every four weeks in cycle weeks 1, 2, 3 and 4 reproduce the Spelkwartier rotation, even after a year with 53 Wednesdays. Times are local to the venue and do not shift when daylight saving time changes.
+
+Select a repeating date and choose **Only this occurrence** to move, edit, cancel or restore it while retaining its original calendar ID. Choose **Entire recurring series** to edit the template, start date, end date or repeat pattern. Existing individual exceptions survive series changes. Cancelling an entire series hides all its dates, including edited occurrences; restoring the series retains individual cancellations. The **Recurring series** list below the month calendar includes cancelled/ended series and series without upcoming dates, so they can always be edited or restored. A standalone event can be converted into a series; its first resulting occurrence retains the original event ID. A recurring occurrence must be edited as an occurrence or its existing series; use **New series** to create an independent repeat pattern.
+
+### Migrate the existing schedule
+
+The first calendar/admin API request automatically applies `calendar-database-v1` in one PostgreSQL transaction, under an advisory lock. It imports seven recurring series, eight standalone special events and six cancelled occurrences. These represent all existing dates, holiday closures and special-event replacements, with the original English/Dutch content, times, links and calendar IDs. Tests compare all 8,456 previously supported events from 2020 through 2100 with the old schedule. The four Wednesday rotation rules reset each January, exactly as the previous calendar did.
+
+Existing admin edits in `calendar_events` take priority: the migration never overwrites them. Where an edit belongs to a recurring date, it receives the series link and its original occurrence date, including edits that moved an event to another year. The migration marker prevents reseeding on later requests or deployments; edited or cancelled series stay as you saved them. Database schema creation permissions are needed for the initial migration. Production credentials are not required at build time.
+
+To apply the same migration ahead of the first request, run `npm install`, configure the database URL in `.env.local` or the environment, then run `npm run calendar:migrate`. This command is safe to repeat and prints counts without credentials. Deployment uses the existing Neon integration and otherwise needs no manual import. Use a separate database for previews. The migration has not run against production merely because the source files have been updated.
+
+The initial dataset lives in `server/calendar-seed.json` and is used only for that one-time migration. The old Rust schedule is frozen in `web/src/calendar/legacy.rs`, excluded from WebAssembly, solely to reproduce/check the migration. It is not a fallback for live views. To deliberately regenerate the migration fixtures before they have been applied, export that frozen schedule with `cargo run --manifest-path web/Cargo.toml --bin calendar_seed -- /tmp/calendar-legacy`, then run `node scripts/build-calendar-migration.mjs /tmp/calendar-legacy`. Do not change an already applied migration; future data migrations need a new version.
+
+### Configure admin authentication
+
+The admin uses [Sign in with Vercel](https://vercel.com/docs/sign-in-with-vercel), an explicit allowlist of Vercel user IDs, and a **separate authenticator code required by this application**. Vercel's deployment protection alone would restrict the public site and is not the admin's authorization mechanism. The app does not store passwords. If passwords are added in the future, use a managed provider or a password hash such as Argon2id rather than reversible password encryption.
+
+1. Run `npm install`. In the Vercel dashboard create a **Sign in with Vercel** application and generate its client ID and client secret. Register exactly `https://YOUR-DOMAIN/api/auth/callback` as its callback URL. Request `openid` and `profile` scopes. See [Vercel's setup guide](https://vercel.com/docs/sign-in-with-vercel/getting-started).
+2. Obtain each administrator's immutable Vercel user ID from their Vercel account/API (the `sub` claim used by Sign in with Vercel), rather than their email, username or team ID.
+3. Run `npm run admin:setup-2fa -- USER_ID` locally for each admin. It prints a unique base32 secret and an `otpauth://` URI. Add the manual setup key to that person's authenticator app as a time-based code: SHA-1, six digits, 30 seconds. Deliver keys privately; never commit them or paste them into tickets or public QR-code websites. Keep a recovery copy in a password manager.
+4. Add these **server-only** environment variables to the Vercel project:
+   - `ADMIN_ORIGIN`: the exact production HTTPS origin, e.g. `https://swu.example.com`, with no trailing slash. Login and writes must use this domain.
+   - `VERCEL_APP_CLIENT_ID` and `VERCEL_APP_CLIENT_SECRET`: from step 1.
+   - `ADMIN_SESSION_SECRET`: a random secret of at least 32 characters; generate with `openssl rand -hex 32`.
+   - `ADMIN_TOTP_SECRETS`: a JSON object mapping allowed user IDs to their individual base32 secrets, e.g. `{"USER_ID":"BASE32_SECRET"}`. An empty map permits no administrators.
+   - `DATABASE_URL`: the existing pooled Neon URL (the same aliases as the players API are supported).
+5. Redeploy. Open `/swu-beheer/`, sign in with an allowlisted Vercel account, then enter its authenticator code. No one can write events until both steps succeed. Unconfigured authentication fails closed.
+
+Use separate OAuth applications, admin secrets and a separate database for preview deployments; configure their own exact origin/callback. Local authentication requires an HTTPS development origin with these Secure cookies (for example an HTTPS tunnel to `vercel dev` with its exact callback registered). `trunk serve` alone has no API. Do not copy production secrets into a public preview.
+
+OAuth uses PKCE, state and nonce checks, and ID-token signature/issuer/audience validation through `jose`. Login flow cookies expire after ten minutes. Database-backed admin sessions use opaque random cookies with `Secure`, `HttpOnly`, `SameSite=Lax` and the `__Host-` prefix; only token hashes are stored. Sessions are rotated on successful 2FA and expire after eight hours. Mutating API requests require the configured Origin. Authenticator checks use `otpauth`, allow one adjacent time step, reject reused codes and allow five attempts per user per 15-minute window across sessions. Secrets remain in Vercel environment variables, never in the browser or public calendar API. Admin and API routes bypass the service worker and use no-store responses.
+
+To remove access, delete that user's entry from `ADMIN_TOTP_SECRETS` and redeploy. To recover a lost authenticator, provision a new secret with the setup command, replace that user's entry and redeploy. Removing or changing the secret also invalidates their existing sessions after deployment. There is no public enrollment or password-reset endpoint. Database tables are created automatically; the connection needs schema creation permissions on first use. Configure the Vercel firewall for additional request/IP rate limits if desired.
+
+The admin shell lives in `admin/` and is deployed at `/swu-beheer/`; Vercel functions in `api/auth/` handle sign-in, callback, session, 2FA and sign-out. `api/events.js` exposes public occurrence reads and authenticated single-date writes. `api/series.js` exposes authenticated series management. `server/recurrence.js` expands database rules, `server/calendar-store.js` handles persistence, and `server/calendar-migration.js` handles the initial import. The build copies the admin shell and builds the three Rust apps; it does not generate schedule files. `npm test` checks validation, access controls, recurrence edge cases and exact migration parity. `cargo test --manifest-path web/Cargo.toml` checks the Rust apps and database-date calendar exports.

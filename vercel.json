@@ -28,11 +28,16 @@
       "source": "/swu-beheer",
       "destination": "/swu-beheer/",
       "permanent": false
+    },
+    {
+      "source": "/calculator",
+      "destination": "/calculator/",
+      "permanent": false
     }
   ],
   "headers": [
     {
-      "source": "/(sw\\.js|life-counter/sw\\.js|manager/sw\\.js)",
+      "source": "/(sw\\.js|life-counter/sw\\.js|calculator/sw\\.js|manager/sw\\.js)",
       "headers": [
         {
           "key": "Cache-Control",

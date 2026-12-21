@@ -1,6 +1,7 @@
-//! Twin Suns: the calendar, the life counter and the tournament manager, each built as its own app from `src/bin/`.
+//! Twin Suns: calendar, life counter, tournament manager and draw calculator, built as separate apps.
 
 pub mod app_bar;
+pub mod calculator;
 pub mod calendar;
 pub mod i18n;
 pub mod life_counter;

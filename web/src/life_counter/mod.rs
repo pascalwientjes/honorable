@@ -338,7 +338,7 @@ pub fn LifeCounterPage() -> impl IntoView {
     let seats = move || 0..state.game.with(|g| g.player_count.get());
 
     view! {
-        <AppBar active=App::LifeCounter locale=Signal::derive(move || state.locale()) class="app-bar--table" />
+        <AppBar active=App::LifeCounter locale=Signal::derive(move || state.locale()) on_locale_change=move |locale| state.settings.update(|settings| settings.locale = locale) class="app-bar--table" />
         <div class=table_class>
             <For each=seats key=|player| *player let:player>
                 <panel::PlayerPanel player=player />

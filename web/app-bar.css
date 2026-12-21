@@ -1,4 +1,4 @@
-/* The header with the three apps, shared by the calendar, the manager and the life counter (src/app_bar.rs). */
+/* Shared navigation for all four apps (src/app_bar.rs). */
 
 :root { --app-bar-height: 56px; }
 
@@ -9,19 +9,19 @@
   padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 12px;
   background: #04070bf0;
   border-bottom: 1px solid #6fd3ff2e;
 }
 
 /* On a phone the tabs take the whole width; the Events tab is the way home. */
 .app-bar__brand { display: none; }
-.app-bar__tabs { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.app-bar__tabs { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 
 .app-bar__tab {
   min-width: 0; height: 44px; padding: 0 6px; border-radius: 2px;
   display: flex; align-items: center; justify-content: center; gap: 6px;
-  font-family: "Chakra Petch", system-ui, sans-serif; font-size: 12px; font-weight: 600;
+  font-family: "Chakra Petch", system-ui, sans-serif; font-size: 11px; font-weight: 600;
   letter-spacing: .1em; text-transform: uppercase; white-space: nowrap;
   color: #8fa3b5; text-decoration: none;
 }
@@ -38,11 +38,11 @@
 }
 
 /* The smallest phones have no room for the icons next to the names. */
-@media (max-width: 359px) {
+@media (max-width: 600px) {
   .app-bar__tab svg { display: none; }
 }
 
-@media (min-width: 720px) {
+@media (min-width: 960px) {
   :root { --app-bar-height: 64px; }
   .app-bar { padding: 10px max(24px, env(safe-area-inset-right)) 10px max(24px, env(safe-area-inset-left)); }
   .app-bar__brand {
@@ -52,5 +52,36 @@
   }
   .app-bar__brand svg { color: #f0b35a; }
   .app-bar__tabs { flex: none; display: flex; }
-  .app-bar__tab { padding: 0 16px; font-size: 13px; }
+  .app-bar__tab { padding: 0 10px; font-size: 13px; }
+}
+
+/* The language control belongs to the shared header, including the small-screen layout. */
+.app-bar__language {
+  display: flex; flex: none; gap: 2px; padding: 3px;
+  background: #1a1e24; border: 1px solid #6fd3ff2e; border-radius: 2px;
+  margin-left: auto;
+}
+.app-bar__language-option {
+  min-width: 36px; height: 36px; padding: 0 7px; border: 0; border-radius: 0;
+  background: transparent; color: #c3c8d1; cursor: pointer;
+  font-family: "Chakra Petch", system-ui, sans-serif; font-size: 12px; font-weight: 600;
+}
+.app-bar__language-option[aria-pressed="true"] { background: #f0b35a; color: #16110a; }
+.app-bar__language-option:focus-visible { outline: 2px solid #f0b35a; outline-offset: 2px; }
+@media (max-width: 959px) {
+  .app-bar { gap: 6px; }
+  .app-bar__tab { letter-spacing: .04em; padding: 0 4px; }
+}
+@media (max-width: 599px) {
+  :root { --app-bar-height: 100px; }
+  .app-bar { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 44px 40px; gap: 2px 8px; }
+  .app-bar__brand {
+    display: flex; align-items: center; gap: 8px; color: #e7e9ee; text-decoration: none;
+    font-family: "Chakra Petch", system-ui, sans-serif; font-size: 14px; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase;
+  }
+  .app-bar__brand svg { color: #f0b35a; width: 20px; height: 20px; }
+  .app-bar__tabs { grid-column: 1 / -1; grid-row: 2; }
+  .app-bar__tab { height: 40px; }
+  .app-bar__language { grid-column: 2; grid-row: 1; }
 }

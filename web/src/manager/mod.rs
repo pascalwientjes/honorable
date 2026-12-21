@@ -531,7 +531,7 @@ pub fn ManagerPage() -> impl IntoView {
 
     view! {
         <div class="app">
-            <AppBar active=App::Manager locale=Signal::derive(move || state.locale()) />
+            <AppBar active=App::Manager locale=Signal::derive(move || state.locale()) on_locale_change=move |locale| state.settings.update(|settings| settings.locale = locale) />
             <header class="top">
                 <div class="top__row">
                     <div class="top__titles">

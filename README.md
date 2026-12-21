@@ -1,6 +1,6 @@
 # Twin Suns // SWU Arnhem
 
-Browser apps for a Star Wars: Unlimited game night: a tournament manager, a life counter and the SWU Arnhem event calendar. All three are Rust + Leptos apps compiled to WebAssembly.
+Browser apps for a Star Wars: Unlimited game night: a tournament manager, a life counter, a draw calculator and the SWU Arnhem event calendar. All four are Rust + Leptos apps compiled to WebAssembly.
 
 ## Features
 
@@ -25,6 +25,7 @@ The apps are built with [Trunk](https://trunkrs.dev): install Rust with the `was
 ```bash
 trunk serve --open                       # the life counter
 trunk serve manager/index.html --open    # the tournament manager
+trunk serve calculator/index.html --open # the draw calculator
 trunk serve calendar/index.html --open   # the calendar
 cargo test                               # the tests of all apps
 ```
@@ -42,7 +43,7 @@ Deploy the site over HTTPS, open an app on the phone, and choose **Add to Home S
 1. Import this repository into Vercel.
 2. In Vercel, open **Marketplace / Storage**, select the Neon database `neon-charcoal-castle`, and connect it to this project. If it is not connected yet, install Neon and select that existing database.
 3. In **Settings → Environment Variables**, confirm that the connection string is available as `DATABASE_URL` for **Production**, **Preview**, and **Development**. `POSTGRES_URL`, `POSTGRES_DATABASE_URL`, and `POSTGRESS_DATABASE_URL` are also supported.
-4. Push to Git. Vercel installs the Node dependencies, deploys the functions in `api/`, and runs `scripts/vercel-build.sh` (set in `vercel.json`). That script installs Rust and Trunk, builds the calendar into `dist/`, the life counter into `dist/life-counter/` and the manager into `dist/manager/`. `vercel.json` redirects the old `/life-counter.html` and `/manager.html` to the new apps.
+4. Push to Git. Vercel installs the Node dependencies, deploys the functions in `api/`, and runs `scripts/vercel-build.sh` (set in `vercel.json`). That script installs Rust and Trunk, builds the calendar into `dist/`, the life counter into `dist/life-counter/` the manager into `dist/manager/` and the calculator into `dist/calculator/`. `vercel.json` redirects the old `/life-counter.html` and `/manager.html` to the new apps.
 5. Open the manager and add a player. The function creates its `players` table automatically on first use.
 
 Do not commit the real connection string. For local development, copy `.env.example` to `.env.local` and fill in the pooled Neon connection string. Vercel environment-variable changes apply to new deployments, so redeploy after changing them.
@@ -53,7 +54,7 @@ The tournament manager’s player database is intentionally public: anyone who c
 
 | File | Purpose |
 | --- | --- |
-| `web/` | The Rust crate with the three apps: `src/calendar/`, `src/life_counter/`, `src/manager/`, and their entry points in `src/bin/`. |
+| `web/` | The Rust crate with four apps: `src/calendar/`, `src/life_counter/`, `src/manager/`, `src/calculator.rs`, and their entry points in `src/bin/`. |
 | `web/index.html`, `web/style.css` | Page and styles of the life counter. |
 | `web/manager/` | Page, styles and app manifest of the tournament manager. |
 | `web/calendar/` | Page, styles and app manifest of the calendar. |
@@ -129,10 +130,18 @@ OAuth uses PKCE, state and nonce checks, and ID-token signature/issuer/audience 
 
 To remove access, delete that user's entry from `ADMIN_TOTP_SECRETS` and redeploy. To recover a lost authenticator, provision a new secret with the setup command, replace that user's entry and redeploy. Removing or changing the secret also invalidates their existing sessions after deployment. There is no public enrollment or password-reset endpoint. Database tables are created automatically; the connection needs schema creation permissions on first use. Configure the Vercel firewall for additional request/IP rate limits if desired.
 
-The admin shell lives in `admin/` and is deployed at `/swu-beheer/`; Vercel functions in `api/auth/` handle sign-in, callback, session, 2FA and sign-out. `api/events.js` exposes public occurrence reads and authenticated single-date writes. `api/series.js` exposes authenticated series management; `api/venues.js` provides venue management. `server/recurrence.js` expands database rules, `server/calendar-store.js` handles persistence, and `server/calendar-migration.js` handles the initial import. The build copies the admin shell and builds the three Rust apps; it does not generate schedule files. `npm test` checks validation, access controls, recurrence edge cases and exact migration parity. `cargo test --manifest-path web/Cargo.toml` checks the Rust apps and database-date calendar exports.
+The admin shell lives in `admin/` and is deployed at `/swu-beheer/`; Vercel functions in `api/auth/` handle sign-in, callback, session, 2FA and sign-out. `api/events.js` exposes public occurrence reads and authenticated single-date writes. `api/series.js` exposes authenticated series management; `api/venues.js` provides venue management. `server/recurrence.js` expands database rules, `server/calendar-store.js` handles persistence, and `server/calendar-migration.js` handles the initial import. The build copies the admin shell and builds the four Rust apps; it does not generate schedule files. `npm test` checks validation, access controls, recurrence edge cases and exact migration parity. `cargo test --manifest-path web/Cargo.toml` checks the Rust apps and database-date calendar exports.
 
 ### Player administration
 
 Open **Players** in `/swu-beheer/` for a searchable overview of all shared players, their tournament counts and last-played dates. Edit a player to change their name or correct these statistics. Renaming retains the same database record and creation date; duplicate names are rejected case-insensitively without merging records. Delete asks for confirmation before permanently removing the player profile and participation statistics. Existing tournaments stored in browsers keep their saved names and results. A player added again through the tournament manager creates a new shared profile.
 
 This uses the existing `players` table, with no import or new environment variables. `GET`, `PATCH` and `DELETE /api/admin-players` require a fully verified administrator; mutations also require the configured same-origin header. `server/players-store.js` shares table initialization with the existing public manager API, whose response formats and add/delete behavior remain compatible. Concurrent edits use last-save-wins.
+
+### Draw calculator
+
+The **Calculator** tab opens `/calculator/`, a Rust/Leptos hypergeometric calculator that also works offline after its first visit. It reuses the calendar’s shared frame and styling. The shared header’s EN/NL control translates the complete page and remembers the choice across all four apps; first visits use the existing page preference or browser language. Dutch results use decimal commas. Defaults are a 50-card deck, six-card opening hand and three hits. Deck sizes from 3 to 10,000 are supported; hand size and hits can range from zero to the deck size. Hits can mean copies of one card or all cards that fill the same role.
+
+Results show the chance of at least one hit, an opening-hand breakdown (zero, exactly one, two or more), and cumulative odds through turn 8. Turn 1 is the opening hand; each subsequent turn adds two cards from the previous regroup, capped at the deck size. Results count cards seen, including cards already played or resourced. Mulligans, searches, extra draws and shuffles are excluded. The build creates a fourth app in `dist/calculator/` with its own service worker.
+
+The shared header is the only language selector. It stores `en` or `nl` in the origin-wide `twin_suns.locale.v1` browser preference, which overrides older per-app language settings. Other open tabs follow changes through storage events. Game state, tournaments and other page settings are retained when switching languages.

@@ -75,22 +75,7 @@ pub fn MenuSheet() -> impl IntoView {
                     </ul>
                 </section>
 
-                <div class="segmented segmented--small" role="group" aria-label=move || state.pick("Language", "Taal")>
-                    {Locale::ALL
-                        .map(|locale| {
-                            let is_on = move || state.locale() == locale;
-                            view! {
-                                <button
-                                    class="segmented__option"
-                                    class:segmented__option--on=is_on
-                                    aria-pressed=move || is_on().to_string()
-                                    on:click=move |_| state.settings.update(|s| s.locale = locale)
-                                >
-                                    {locale.label()}
-                                </button>
-                            }
-                        })}
-                </div>
+
             </div>
         </section>
     }

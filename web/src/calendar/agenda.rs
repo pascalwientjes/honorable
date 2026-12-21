@@ -2,7 +2,6 @@ use leptos::prelude::*;
 
 use super::schedule::{Day, Event, Group};
 use super::{Calendar, text};
-use crate::i18n::Locale;
 
 /// How many events the list shows at first, and adds per "Show more".
 const PAGE: usize = 30;
@@ -93,22 +92,7 @@ pub fn AgendaView() -> impl IntoView {
                     {move || state.pick("Show more", "Meer tonen")}
                 </button>
             </Show>
-            <div class="segmented segmented--small" role="group" aria-label=move || state.pick("Language", "Taal")>
-                {Locale::ALL
-                    .map(|locale| {
-                        let is_on = move || state.locale() == locale;
-                        view! {
-                            <button
-                                class="segmented__option"
-                                class:segmented__option--on=is_on
-                                aria-pressed=move || is_on().to_string()
-                                on:click=move |_| state.settings.update(|s| s.locale = locale)
-                            >
-                                {locale.label()}
-                            </button>
-                        }
-                    })}
-            </div>
+
         </section>
     }
 }

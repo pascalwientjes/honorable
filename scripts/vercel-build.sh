@@ -38,11 +38,13 @@ rm -rf "$OUT"
 (cd "$ROOT/web" && trunk build --release --public-url /life-counter/ --dist "$OUT/life-counter")
 (cd "$ROOT/web" && trunk build manager/index.html --release --public-url /manager/ --dist "$OUT/manager")
 (cd "$ROOT/web" && trunk build calculator/index.html --release --public-url /calculator/ --dist "$OUT/calculator")
-rm -f "$OUT/calculator/.trunk-lock" "$OUT/.trunk-lock" "$OUT/life-counter/.trunk-lock" "$OUT/manager/.trunk-lock"
+(cd "$ROOT/web" && trunk build leaderboard/index.html --release --public-url /leaderboard/ --dist "$OUT/leaderboard")
+rm -f "$OUT/leaderboard/.trunk-lock" "$OUT/calculator/.trunk-lock" "$OUT/.trunk-lock" "$OUT/life-counter/.trunk-lock" "$OUT/manager/.trunk-lock"
 node "$ROOT/scripts/write-service-worker.mjs" "$OUT" calendar
 node "$ROOT/scripts/write-service-worker.mjs" "$OUT/life-counter" life-counter
 node "$ROOT/scripts/write-service-worker.mjs" "$OUT/manager" manager
 node "$ROOT/scripts/write-service-worker.mjs" "$OUT/calculator" calculator
+node "$ROOT/scripts/write-service-worker.mjs" "$OUT/leaderboard" leaderboard
 
 # Static admin shell. All calendar data and recurrence rules are read from the database.
 cp -R "$ROOT/admin" "$OUT/swu-beheer"

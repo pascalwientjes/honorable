@@ -24,7 +24,7 @@ use players_api::{ApiError, RecordError, SavedPlayer};
 use tournament::{AddPlayerError, Tournament};
 
 const TOAST_ON_SCREEN: Duration = Duration::from_millis(2800);
-const DEMO_PLAYERS: [&str; 12] = [
+pub(crate) const DEMO_PLAYERS: [&str; 12] = [
     "Ahsoka",
     "Boba Fett",
     "Cassian",
@@ -83,7 +83,12 @@ fn random_below(limit: usize) -> usize {
 }
 
 fn new_session_id() -> String {
-    format!("HT-{}", 1000 + random_below(9000))
+    format!(
+        "HT-{}-{}-{}",
+        js_sys::Date::now() as u64,
+        random_below(1_000_000_000),
+        random_below(1_000_000_000)
+    )
 }
 
 /// Today on this device, `YYYY-MM-DD`: the day a tournament counts for, even when it runs past midnight.
@@ -156,6 +161,10 @@ impl Manager {
         if started {
             self.viewing.set(None);
             self.sheet.set(Sheet::None);
+            self.tournament.update(|t| {
+                t.day = today();
+                t.started_at = js_sys::Date::new_0().to_iso_string().into();
+            });
             self.record_played();
         }
     }
@@ -223,7 +232,23 @@ impl Manager {
                 }
                 persistence::save_pending_played(&pending);
             }
+            let mut archived = false;
+            while let Some(next) = persistence::load_archives().into_iter().next() {
+                match players_api::archive(&next).await {
+                    Ok(()) => {
+                        persistence::acknowledge_archive(&next);
+                        archived = true;
+                    }
+                    Err(_) => {
+                        this.show_toast(this.pick("Tournament save pending. Reconnect and reopen the manager to retry.", "Toernooi wacht op opslaan. Open de manager opnieuw met internet.").into());
+                        break;
+                    }
+                }
+            }
             this.sending.set_value(false);
+            if archived {
+                this.load_saved_players();
+            }
         });
     }
 
@@ -448,6 +473,8 @@ pub fn ManagerPage() -> impl IntoView {
     let browser_language = window().navigator().language();
     let mut tournament =
         persistence::load_tournament().unwrap_or_else(|| Tournament::new(new_session_id()));
+    // Older browser sessions have no reliable tournament date. Keep their results locally;
+    // automatic shared history starts with tournaments created by this version.
     // A session carried over from the old manager may be waiting for its next round.
     tournament.continue_play(&mut random_below);
     let state = Manager {
@@ -463,7 +490,13 @@ pub fn ManagerPage() -> impl IntoView {
     };
     provide_context(state);
 
-    Effect::new(move |_| state.tournament.with(persistence::save_tournament));
+    Effect::new(move |_| {
+        state.tournament.with(|t| {
+            persistence::save_tournament(t);
+            persistence::queue_archive(t);
+        });
+        state.send_pending_played();
+    });
     Effect::new(move |_| {
         let settings = state.settings.get();
         persistence::save_settings(&settings);
@@ -526,7 +559,8 @@ pub fn ManagerPage() -> impl IntoView {
     };
     let session = move || {
         let id = state.tournament.with(|t| t.session_id.clone());
-        format!("{} · {id}", state.pick("Tournament", "Toernooi"))
+        let short_id = format!("HT-{}", id.rsplit('-').next().unwrap_or(&id));
+        format!("{} · {short_id}", state.pick("Tournament", "Toernooi"))
     };
 
     view! {

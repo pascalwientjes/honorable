@@ -240,7 +240,7 @@ pub fn CheckInList() -> impl IntoView {
                 <Show when=move || rows.with(|r| !r.last_time.is_empty())>
                     <h3 class="label checkin__group">{move || state.pick("Played last time", "Speelden vorige keer")}</h3>
                     <ul class="checkin__rows">
-                        <For each=move || rows.with(|r| r.last_time.clone()) key=|p| (p.name.clone(), p.played) let:player>
+                        <For each=move || rows.with(|r| r.last_time.clone()) key=|p| (p.name.clone(), p.played, p.season_points) let:player>
                             <li><PlayerRow player=player /></li>
                         </For>
                     </ul>
@@ -253,7 +253,7 @@ pub fn CheckInList() -> impl IntoView {
                         }}
                     </h3>
                     <ul class="checkin__rows">
-                        <For each=move || rows.with(|r| r.others.clone()) key=|p| (p.name.clone(), p.played) let:player>
+                        <For each=move || rows.with(|r| r.others.clone()) key=|p| (p.name.clone(), p.played, p.season_points) let:player>
                             <li><PlayerRow player=player /></li>
                         </For>
                     </ul>
@@ -320,6 +320,10 @@ fn PlayerRow(player: SavedPlayer) -> impl IntoView {
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4"><path d="M5 12l5 5 9-10"></path></svg>
             </span>
             <span class="player-row__name">{label}</span>
+            <span class="player-row__meta">{move || match state.locale() {
+                Locale::En => format!("{} season pts", player.season_points),
+                Locale::Nl => format!("{} seizoenspunten", player.season_points),
+            }}</span>
             {meta.map(|text| {
                 let played = player.played;
                 view! {
@@ -341,6 +345,7 @@ mod tests {
         SavedPlayer {
             name: name.into(),
             played,
+            season_points: 0,
             last_played: last.map(Into::into),
         }
     }

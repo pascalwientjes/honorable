@@ -1,6 +1,6 @@
 # Twin Suns // SWU Arnhem
 
-Browser apps for a Star Wars: Unlimited game night: a tournament manager, a life counter, a draw calculator and the SWU Arnhem event calendar. All four are Rust + Leptos apps compiled to WebAssembly.
+Five browser apps for Star Wars: Unlimited game nights: the SWU Arnhem event calendar, tournament manager, life counter, draw calculator and season leaderboard. All use Rust + Leptos compiled to WebAssembly.
 
 ## Features
 
@@ -27,6 +27,7 @@ trunk serve --open                       # the life counter
 trunk serve manager/index.html --open    # the tournament manager
 trunk serve calculator/index.html --open # the draw calculator
 trunk serve calendar/index.html --open   # the calendar
+trunk serve leaderboard/index.html --open # the season leaderboard
 cargo test                               # the tests of all apps
 ```
 
@@ -36,14 +37,14 @@ Offline support is only switched on in release builds. `trunk serve` has no Verc
 
 ## Use on a phone
 
-Deploy the site over HTTPS, open an app on the phone, and choose **Add to Home Screen** or **Install app** in the browser menu. Each app has its own service worker: after the first visit with a connection it opens without one. Tournaments are kept in the browser's storage. The shared player database needs a connection; names added offline are kept on that device.
+Deploy the site over HTTPS, open an app on the phone, and choose **Add to Home Screen** or **Install app** in the browser menu. Each app has its own service worker: after the first visit with a connection it opens without one. Running tournaments are kept in browser storage. New non-demo tournaments are also saved to the shared database at the start and after scoring; offline snapshots are queued on the device until the manager reconnects. The shared player database needs a connection; names added offline are kept on that device.
 
 ## Deploy on Vercel
 
 1. Import this repository into Vercel.
 2. In Vercel, open **Marketplace / Storage**, select the Neon database `neon-charcoal-castle`, and connect it to this project. If it is not connected yet, install Neon and select that existing database.
 3. In **Settings → Environment Variables**, confirm that the connection string is available as `DATABASE_URL` for **Production**, **Preview**, and **Development**. `POSTGRES_URL`, `POSTGRES_DATABASE_URL`, and `POSTGRESS_DATABASE_URL` are also supported.
-4. Push to Git. Vercel installs the Node dependencies, deploys the functions in `api/`, and runs `scripts/vercel-build.sh` (set in `vercel.json`). That script installs Rust and Trunk, builds the calendar into `dist/`, the life counter into `dist/life-counter/` the manager into `dist/manager/` and the calculator into `dist/calculator/`. `vercel.json` redirects the old `/life-counter.html` and `/manager.html` to the new apps.
+4. Push to Git. Vercel installs the Node dependencies, deploys the functions in `api/`, and runs `scripts/vercel-build.sh` (set in `vercel.json`). That script installs Rust and Trunk, builds the calendar into `dist/`, the life counter into `dist/life-counter/`, the manager into `dist/manager/`, the calculator into `dist/calculator/` and the leaderboard into `dist/leaderboard/`. `vercel.json` redirects the old `/life-counter.html` and `/manager.html` to the new apps.
 5. Open the manager and add a player. The function creates its `players` table automatically on first use.
 
 Do not commit the real connection string. For local development, copy `.env.example` to `.env.local` and fill in the pooled Neon connection string. Vercel environment-variable changes apply to new deployments, so redeploy after changing them.
@@ -54,7 +55,7 @@ The tournament manager’s player database is intentionally public: anyone who c
 
 | File | Purpose |
 | --- | --- |
-| `web/` | The Rust crate with four apps: `src/calendar/`, `src/life_counter/`, `src/manager/`, `src/calculator.rs`, and their entry points in `src/bin/`. |
+| `web/` | The Rust crate with five apps: `src/calendar/`, `src/life_counter/`, `src/manager/`, `src/calculator.rs`, `src/leaderboard.rs`, and their entry points in `src/bin/`. |
 | `web/index.html`, `web/style.css` | Page and styles of the life counter. |
 | `web/manager/` | Page, styles and app manifest of the tournament manager. |
 | `web/calendar/` | Page, styles and app manifest of the calendar. |
@@ -130,18 +131,38 @@ OAuth uses PKCE, state and nonce checks, and ID-token signature/issuer/audience 
 
 To remove access, delete that user's entry from `ADMIN_TOTP_SECRETS` and redeploy. To recover a lost authenticator, provision a new secret with the setup command, replace that user's entry and redeploy. Removing or changing the secret also invalidates their existing sessions after deployment. There is no public enrollment or password-reset endpoint. Database tables are created automatically; the connection needs schema creation permissions on first use. Configure the Vercel firewall for additional request/IP rate limits if desired.
 
-The admin shell lives in `admin/` and is deployed at `/swu-beheer/`; Vercel functions in `api/auth/` handle sign-in, callback, session, 2FA and sign-out. `api/events.js` exposes public occurrence reads and authenticated single-date writes. `api/series.js` exposes authenticated series management; `api/venues.js` provides venue management. `server/recurrence.js` expands database rules, `server/calendar-store.js` handles persistence, and `server/calendar-migration.js` handles the initial import. The build copies the admin shell and builds the four Rust apps; it does not generate schedule files. `npm test` checks validation, access controls, recurrence edge cases and exact migration parity. `cargo test --manifest-path web/Cargo.toml` checks the Rust apps and database-date calendar exports.
+The admin shell lives in `admin/` and is deployed at `/swu-beheer/`; Vercel functions in `api/auth/` handle sign-in, callback, session, 2FA and sign-out. `api/events.js` exposes public occurrence reads and authenticated single-date writes. `api/series.js` exposes authenticated series management; `api/venues.js` provides venue management. `server/recurrence.js` expands database rules, `server/calendar-store.js` handles persistence, and `server/calendar-migration.js` handles the initial import. The build copies the admin shell and builds the five Rust apps; it does not generate schedule files. `npm test` checks validation, access controls, recurrence edge cases and exact migration parity. `cargo test --manifest-path web/Cargo.toml` checks the Rust apps and database-date calendar exports.
 
 ### Player administration
 
-Open **Players** in `/swu-beheer/` for a searchable overview of all shared players, their tournament counts and last-played dates. Edit a player to change their name or correct these statistics. Renaming retains the same database record and creation date; duplicate names are rejected case-insensitively without merging records. Delete asks for confirmation before permanently removing the player profile and participation statistics. Existing tournaments stored in browsers keep their saved names and results. A player added again through the tournament manager creates a new shared profile.
+Open **Players** in `/swu-beheer/` for a searchable overview of all shared players, their tournament counts and last-played dates. Edit a player to change their name or correct these statistics. Renaming retains the same database record and creation date; duplicate names are rejected case-insensitively without merging records. The overview also shows each player’s current season points. Delete asks for confirmation before permanently removing the player profile and participation statistics; shared tournament results retain the saved name and points, with the deleted profile link cleared. Existing tournaments stored in browsers keep their saved names and results. A player added again through the tournament manager creates a new shared profile.
 
 This uses the existing `players` table, with no import or new environment variables. `GET`, `PATCH` and `DELETE /api/admin-players` require a fully verified administrator; mutations also require the configured same-origin header. `server/players-store.js` shares table initialization with the existing public manager API, whose response formats and add/delete behavior remain compatible. Concurrent edits use last-save-wins.
 
 ### Draw calculator
 
-The **Calculator** tab opens `/calculator/`, a Rust/Leptos hypergeometric calculator that also works offline after its first visit. It reuses the calendar’s shared frame and styling. The shared header’s EN/NL control translates the complete page and remembers the choice across all four apps; first visits use the existing page preference or browser language. Dutch results use decimal commas. The Premier preset uses a 50-card deck, six-card opening hand and three hits. The Twin Suns preset uses an 80-card deck, six-card opening hand and one hit. All fields remain adjustable after selecting a preset; Reset restores the selected preset. Deck sizes from 3 to 10,000 are supported; hand size and hits can range from zero to the deck size. Hits can mean copies of one card or all cards that fill the same role.
+The **Calculator** tab opens `/calculator/`, a Rust/Leptos hypergeometric calculator that also works offline after its first visit. It reuses the calendar’s shared frame and styling. The shared header’s EN/NL control translates the complete page and remembers the choice across all five apps; first visits use the existing page preference or browser language. Dutch results use decimal commas. The Premier preset uses a 50-card deck, six-card opening hand and three hits. The Twin Suns preset uses an 80-card deck, six-card opening hand and one hit. All fields remain adjustable after selecting a preset; Reset restores the selected preset. Deck sizes from 3 to 10,000 are supported; hand size and hits can range from zero to the deck size. Hits can mean copies of one card or all cards that fill the same role.
 
 Results show the chance of at least one hit, an opening-hand breakdown (zero, exactly one, two or more), and cumulative odds through turn 8. Turn 1 is the opening hand; each subsequent turn adds two cards from the previous regroup, capped at the deck size. Results count cards seen, including cards already played or resourced. Mulligans, searches, extra draws and shuffles are excluded. The build creates a fourth app in `dist/calculator/` with its own service worker.
 
 The shared header is the only language selector. It stores `en` or `nl` in the origin-wide `twin_suns.locale.v1` browser preference, which overrides older per-app language settings. Other open tabs follow changes through storage events. Game state, tournaments and other page settings are retained when switching languages.
+
+### Tournament history and season points
+
+Open **Tournaments** in `/swu-beheer/` to see all shared tournaments, including those in progress. Edit a tournament’s date, completion status, participants and points to correct mistakes. Player selections use stable profile IDs, so renaming a profile retains its results. Removing a participant or correcting their points updates season totals automatically. Saving an admin correction protects that tournament from subsequent manager uploads; for an ongoing tournament, make any further result updates through the admin editor.
+
+New real tournaments are saved from round 1 onward, with totals from locked rounds; completed tournaments contribute to each player’s season points. Demo tournaments are excluded. The manager’s check-in list and the admin Players overview show season points. Totals cover the current calendar year in Europe/Amsterdam, or tournaments started after the most recent season reset if later. **Reset season points** asks for confirmation, then resets everyone’s totals together while preserving tournament history. Tournaments started before the reset remain excluded even if completed or uploaded afterward. A new calendar year starts new totals automatically. The public leaderboard is described below.
+
+`POST /api/tournaments` accepts automatic manager snapshots; authenticated `GET` and `PATCH` provide administration, and authenticated `DELETE` with an explicit reset confirmation resets the season cutoff. Admin mutations require the configured same-origin header. Saves use a single database transaction, unique tournament IDs and monotonic round progress to make retries safe. The device keeps a durable outbox and retries on reconnect or reopening the manager. Keep that device’s browser data until offline reports have uploaded. Results from older browser sessions without a recorded start date stay local; historical tournaments cannot be reconstructed from the old participation counts.
+
+The `tournaments`, `tournament_results` and `tournament_season` tables are created automatically on first use using the existing database connection. No new environment variables or manual migration are required. Shared profile deletion detaches its archived results; recreating the same name creates a new profile and does not inherit the deleted profile’s season points. Public player management and tournament submission retain the manager’s existing public access model.
+
+### Public season leaderboard and navigation
+
+Open `/leaderboard/` from **Leaderboard** (Dutch: **Ranglijst**) in the shared navigation. The page matches the calendar’s dark surfaces, amber accents, ice-blue borders and typography. A gold season-leader card is flanked by silver and bronze challengers on larger screens; phones give the leader a full-width card above the other two. The complete standings show ranks, tournaments played and season points. Tied scores share a competition rank (1, 1, 3); names sort alphabetically within ties.
+
+For testing, the page opens with clearly labelled **Sample players**: the manager’s 12 demo players and fictional scores. This preview never creates players, tournaments or points in the database. **Live season** fetches `/api/leaderboard`, showing real completed-tournament totals under the same year/reset rules as player administration. Refresh reloads live results; loading, unavailable and empty-season states are explicit. Live standings require a connection and are not cached as an offline snapshot. The app shell and sample preview work offline after installation.
+
+Below 1080px the shared header uses a **Menu** button instead of page tabs. It opens a right-hand drawer containing Events, Tournament, Leaderboard, Life counter and Calculator. The panel slides and the background fades on both opening and closing; page selections finish the closing animation before navigation. Escape, the close button and tapping outside dismiss it. The native modal dialog contains keyboard focus and returns it to the menu button when closed. Resizing to desktop dismisses the drawer. Reduced-motion preferences remove the sliding animation. EN/NL remains available in the header across all pages.
+
+The fifth app lives in `web/src/leaderboard.rs`, `web/src/bin/leaderboard.rs` and `web/leaderboard/`. The Vercel build produces `dist/leaderboard/`, including its own manifest and service worker. `/leaderboard` redirects to `/leaderboard/`; the root calendar worker leaves the leaderboard’s routes to its own worker. No extra environment variables or database changes are needed beyond tournament history.

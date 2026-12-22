@@ -3,7 +3,7 @@ const form = $('event-form');
 const venueForm = $('venue-form');
 const playerForm = $('player-form');
 let players = [], editingPlayer = null, playerBusy = false;
-const requestedSection = () => ['venues', 'players'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dates';
+const requestedSection = () => ['venues', 'players', 'tournaments'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dates';
 const venueFields = ['name', 'address', 'location', 'website', 'description', 'email', 'phone'];
 const eventFields = ['date', 'kind', 'venue', 'titleEn', 'titleNl', 'descriptionEn', 'descriptionNl', 'start', 'end', 'url'];
 let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -16,13 +16,13 @@ async function api(url, options = {}) {
   return data;
 }
 function show(id) {
-  const sectionName = id.startsWith('venue') ? 'venues' : id.startsWith('player') ? 'players' : 'dates';
-  for (const name of ['dates', 'venues', 'players']) {
+  const sectionName = id.startsWith('tournament') ? 'tournaments' : id.startsWith('venue') ? 'venues' : id.startsWith('player') ? 'players' : 'dates';
+  for (const name of ['dates', 'venues', 'players', 'tournaments']) {
     const link = $('nav-' + name);
     if (name === sectionName) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }
-  $('section-label').textContent = ({ dates: 'Calendar management', venues: 'Venue management', players: 'Player management' })[sectionName];
-  for (const section of ['login', 'mfa', 'overview', 'editor', 'venues-overview', 'venue-editor', 'players-overview', 'player-editor']) $(section).hidden = section !== id;
+  $('section-label').textContent = ({ dates: 'Calendar management', venues: 'Venue management', players: 'Player management', tournaments: 'Tournament management' })[sectionName];
+  for (const section of ['login', 'mfa', 'overview', 'editor', 'venues-overview', 'venue-editor', 'players-overview', 'player-editor', 'tournaments-overview', 'tournament-editor']) $(section).hidden = section !== id;
 }
 function status(message = '') { $('status').textContent = message; }
 const dateString = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -220,7 +220,7 @@ async function navigate(section, updateHistory = true) {
   if (!discardChanges()) { history.replaceState(null, '', '#' + route); return; }
   route = section; renderId++;
   if (updateHistory && location.hash !== '#' + section) history.pushState(null, '', '#' + section);
-  if (section === 'venues') await venueOverview(); else if (section === 'players') await playerOverview(); else await overview();
+  if (section === 'tournaments') await tournamentOverview(); else if (section === 'venues') await venueOverview(); else if (section === 'players') await playerOverview(); else await overview();
 }
 $('nav-dates').onclick = event => { event.preventDefault(); navigate('dates'); };
 $('nav-players').onclick = event => { event.preventDefault(); navigate('players'); };
@@ -300,7 +300,7 @@ function renderPlayers() {
   $('player-empty').textContent = players.length ? 'No players match your search.' : 'Players added in the tournament manager appear here.';
   for (const player of matches) {
     const row = document.createElement('tr');
-    for (const value of [player.name, player.played, playerDate(player.lastPlayed)]) {
+    for (const value of [player.name, player.played, player.seasonPoints || 0, playerDate(player.lastPlayed)]) {
       const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
     }
     const actions = document.createElement('td');
@@ -346,4 +346,70 @@ playerForm.addEventListener('submit', async event => {
 });
 $('player-delete').onclick = () => removePlayer(editingPlayer);
 $('player-back').onclick = $('player-cancel').onclick = () => { if (!playerBusy && discardChanges()) playerOverview(); };
+let editingTournament;
+$('nav-tournaments').onclick = event => { event.preventDefault(); navigate('tournaments'); };
+async function tournamentOverview() {
+  const requestId = ++renderId;
+  show('tournaments-overview'); status('Loading tournaments…');
+  try {
+    const [records, profiles] = await Promise.all([api('/api/tournaments'), api('/api/admin-players')]);
+    if (requestId !== renderId || route !== 'tournaments') return;
+    players = profiles;
+    $('tournament-list').replaceChildren();
+    if (!records.length) $('tournament-list').textContent = 'Tournaments appear here when the manager starts them.';
+    for (const t of records) {
+      const button = document.createElement('button');
+      button.textContent = `${t.day} · ${t.results.length} players · ${t.finished ? 'Completed' : 'In progress'} · ${t.id.split('-').at(-1)}`;
+      button.onclick = () => editTournament(t);
+      const p = document.createElement('p'); p.append(button); $('tournament-list').append(p);
+    }
+    status();
+  } catch(error) { if (requestId === renderId) status(error.message); }
+}
+function tournamentRow(result = {}) {
+  const row = document.createElement('div'); row.className = 'actions';
+  const select = document.createElement('select'); select.required = true; select.setAttribute('aria-label','Player');
+  const empty = document.createElement('option'); empty.value = ''; empty.textContent = 'Select player'; select.append(empty);
+  for (const player of players) {
+    const option = document.createElement('option'); option.value = player.id; option.textContent = player.name; select.append(option);
+  }
+  if (result.playerId) select.value = result.playerId;
+  else if (result.name) {
+    const option = document.createElement('option'); option.value = 'deleted'; option.textContent = result.name + ' (deleted profile)'; select.append(option); select.value = 'deleted';
+  }
+  const points = document.createElement('input'); points.type = 'number'; points.min = 0; points.max = 48; points.step = 1; points.required = true; points.value = result.points ?? 0; points.setAttribute('aria-label','Points');
+  const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove'; remove.onclick = () => { row.remove(); dirty = true; };
+  row.dataset.originalName = result.name || ''; row.append(select,points,remove); $('tournament-results').append(row);
+}
+function editTournament(t) {
+  editingTournament = t; const f = $('tournament-form'); f.elements.day.value = t.day; f.elements.finished.checked = t.finished;
+  $('tournament-results').replaceChildren(); t.results.forEach(tournamentRow); dirty = false; show('tournament-editor'); status();
+}
+$('tournament-add').onclick = () => { tournamentRow(); dirty = true; };
+$('tournament-back').onclick = () => { if (!playerBusy && discardChanges()) tournamentOverview(); };
+$('tournament-form').oninput = () => { dirty = true; };
+$('tournament-form').onsubmit = async event => {
+  event.preventDefault(); if (playerBusy) return;
+  const f = event.currentTarget;
+  const results = [...$('tournament-results').children].map(row => {
+    const id = row.querySelector('select').value;
+    const player = players.find(p => p.id === Number(id));
+    return { name: player?.name || row.dataset.originalName, playerId: player?.id ?? null, points: Number(row.querySelector('input').value) };
+  });
+  playerBusy = true; f.querySelector('fieldset').disabled = true;
+  try {
+    await api('/api/tournaments', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...editingTournament,day:f.elements.day.value,finished:f.elements.finished.checked,results})});
+    dirty = false; await tournamentOverview(); status('Tournament saved. Season points updated.');
+  } catch(error) { status(error.message); }
+  finally { playerBusy = false; f.querySelector('fieldset').disabled = false; }
+};
+$('season-reset').onclick = async () => {
+  if (playerBusy || !confirm('Reset all current season points to zero? Tournament history is kept. This cannot be undone.')) return;
+  playerBusy = true; $('season-reset').disabled = true;
+  try {
+    await api('/api/tournaments', {method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:'RESET SEASON'})});
+    status('Season reset. New tournaments will count towards season points.');
+  } catch(error) { status(error.message); }
+  finally { playerBusy = false; $('season-reset').disabled = false; }
+};
 start();

@@ -33,11 +33,16 @@
       "source": "/calculator",
       "destination": "/calculator/",
       "permanent": false
+    },
+    {
+      "source": "/leaderboard",
+      "destination": "/leaderboard/",
+      "permanent": false
     }
   ],
   "headers": [
     {
-      "source": "/(sw\\.js|life-counter/sw\\.js|calculator/sw\\.js|manager/sw\\.js)",
+      "source": "/(sw\\.js|life-counter/sw\\.js|calculator/sw\\.js|manager/sw\\.js|leaderboard/sw\\.js)",
       "headers": [
         {
           "key": "Cache-Control",

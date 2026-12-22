@@ -25,6 +25,8 @@ pub struct SavedPlayer {
     pub name: String,
     #[serde(default)]
     pub played: u32,
+    #[serde(default)]
+    pub season_points: u32,
     /// `YYYY-MM-DD`, so these sort by date.
     #[serde(default)]
     pub last_played: Option<String>,
@@ -35,6 +37,7 @@ impl SavedPlayer {
         Self {
             name,
             played: 0,
+            season_points: 0,
             last_played: None,
         }
     }
@@ -164,6 +167,7 @@ mod tests {
         let mut saved = vec![SavedPlayer {
             name: "Ahsoka".into(),
             played: 4,
+            season_points: 0,
             last_played: Some("2026-12-11".into()),
         }];
         let names = vec!["ahsoka".to_string(), "Rex".to_string()];
@@ -189,5 +193,22 @@ mod tests {
             matches!(&entries[1], ListEntry::Player(p) if p.played == 2 && p.last_played.as_deref() == Some("2026-12-04"))
         );
         assert!(matches!(&entries[2], ListEntry::Player(p) if p.last_played.is_none()));
+    }
+}
+
+pub async fn archive(t: &super::tournament::Tournament) -> Result<(), RecordError> {
+    let results: Vec<_> = t
+        .standings()
+        .iter()
+        .map(|s| serde_json::json!({"name":s.name,"points":s.points}))
+        .collect();
+    let request = Request::post("/api/tournaments").json(&serde_json::json!({
+        "id":t.session_id,"day":t.day,"startedAt":t.started_at,"revision":t.locked_rounds(),"finished":t.is_finished(),"results":results
+    })).map_err(|_| RecordError::Rejected)?;
+    let response = request.send().await.map_err(|_| RecordError::Offline)?;
+    if response.ok() {
+        Ok(())
+    } else {
+        Err(RecordError::Retry)
     }
 }

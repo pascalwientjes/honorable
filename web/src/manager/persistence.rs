@@ -201,6 +201,8 @@ fn tournament_from_legacy(raw: &str) -> Option<Tournament> {
         .clamp(MIN_ROUNDS, MAX_ROUNDS);
     Some(Tournament {
         session_id: legacy.session_id.unwrap_or_else(|| "HT-0000".into()),
+        started_at: String::new(),
+        day: String::new(),
         round_count,
         players,
         rounds,
@@ -259,4 +261,23 @@ mod tests {
         );
         assert_eq!(tournament_from_legacy("not json"), None);
     }
+}
+
+// Durable outbox: one latest snapshot per tournament, including completed tournaments after starting a new one.
+pub fn queue_archive(t: &Tournament) {
+    if !t.has_started() || t.demo || t.started_at.is_empty() {
+        return;
+    }
+    let mut pending = load_archives();
+    pending.retain(|old| old.session_id != t.session_id);
+    pending.push(t.clone());
+    write("twin_suns.manager.archives.v1", &pending);
+}
+pub fn load_archives() -> Vec<Tournament> {
+    read("twin_suns.manager.archives.v1").unwrap_or_default()
+}
+pub fn acknowledge_archive(t: &Tournament) {
+    let mut pending = load_archives();
+    pending.retain(|old| old != t);
+    write("twin_suns.manager.archives.v1", &pending);
 }

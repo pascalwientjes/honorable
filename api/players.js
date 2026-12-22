@@ -1,3 +1,4 @@
+import { tournamentDatabase, seasonScores } from '../server/tournaments-store.js';
 import { playerDatabase } from '../server/players-store.js';
 import { cleanName, isDay } from '../server/players.js';
 let sql;
@@ -27,9 +28,10 @@ async function listPlayers(request) {
       return rows.map((row) => row.name);
     }
     const rows = await getDatabase()`
-      SELECT name, played, to_char(last_played, 'YYYY-MM-DD') AS last_played FROM players ORDER BY name ASC
+      SELECT id, name, played, to_char(last_played, 'YYYY-MM-DD') AS last_played FROM players ORDER BY name ASC
     `;
-    return rows.map((row) => ({ name: row.name, played: row.played, lastPlayed: row.last_played }));
+    const scores = new Map((await seasonScores(await tournamentDatabase())).map(p => [p.id, p.seasonPoints]));
+    return rows.map((row) => ({ name: row.name, played: row.played, lastPlayed: row.last_played, seasonPoints: scores.get(row.id) || 0 }));
   } catch (error) {
     console.error(error);
     throw new Error('Player database is not configured.');

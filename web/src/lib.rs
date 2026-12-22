@@ -8,3 +8,5 @@ pub mod life_counter;
 pub mod manager;
 pub mod motion;
 pub mod offline;
+
+pub mod leaderboard;

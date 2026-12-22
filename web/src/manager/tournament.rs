@@ -146,6 +146,10 @@ pub struct Prize {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tournament {
     pub session_id: String,
+    #[serde(default)]
+    pub started_at: String,
+    #[serde(default)]
+    pub day: String,
     pub round_count: u32,
     pub players: Vec<String>,
     pub rounds: Vec<Round>,
@@ -160,6 +164,8 @@ impl Tournament {
     pub fn new(session_id: String) -> Self {
         Self {
             session_id,
+            started_at: String::new(),
+            day: String::new(),
             round_count: DEFAULT_ROUNDS,
             players: Vec::new(),
             rounds: Vec::new(),
@@ -411,6 +417,8 @@ impl Tournament {
     pub fn next_tournament(&self, session_id: String) -> Self {
         Self {
             session_id,
+            started_at: String::new(),
+            day: String::new(),
             round_count: self.round_count,
             players: Vec::new(),
             rounds: Vec::new(),

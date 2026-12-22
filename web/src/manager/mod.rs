@@ -2,7 +2,6 @@
 //! player one tap away, made for running a game night from a phone.
 
 mod checkin;
-mod menu;
 mod persistence;
 mod players_api;
 mod results;
@@ -24,7 +23,8 @@ use players_api::{ApiError, RecordError, SavedPlayer};
 use tournament::{AddPlayerError, Tournament};
 
 const TOAST_ON_SCREEN: Duration = Duration::from_millis(2800);
-pub(crate) const DEMO_PLAYERS: [&str; 12] = [
+// Only used to recognise and exclude demo sessions saved by older versions.
+const DEMO_PLAYERS: [&str; 12] = [
     "Ahsoka",
     "Boba Fett",
     "Cassian",
@@ -58,7 +58,6 @@ pub enum SavedStatus {
 pub enum Sheet {
     None,
     Standings,
-    Menu,
     /// The check-in list, a sheet on a phone (beside the setup on a laptop it is always there).
     CheckIn,
 }
@@ -100,10 +99,6 @@ fn today() -> String {
         now.get_month() + 1,
         now.get_date()
     )
-}
-
-fn confirm(question: &str) -> bool {
-    window().confirm_with_message(question).unwrap_or(false)
 }
 
 impl Manager {
@@ -373,45 +368,6 @@ impl Manager {
             .with_untracked(|saved| persistence::save_saved_players(saved));
     }
 
-    pub fn delete_saved_player(&self, name: String) {
-        let question = match self.locale() {
-            Locale::En => format!("Delete {name} from the player database?"),
-            Locale::Nl => format!("{name} uit de spelersdatabase verwijderen?"),
-        };
-        if !confirm(&question) {
-            return;
-        }
-        let this = *self;
-        spawn_local(async move {
-            let message = match players_api::delete(&name).await {
-                Ok(()) => match this.locale() {
-                    Locale::En => format!("{name} removed from the player database"),
-                    Locale::Nl => format!("{name} uit de spelersdatabase verwijderd"),
-                },
-                Err(ApiError::Offline) => {
-                    this.saved_status.set(SavedStatus::Offline);
-                    match this.locale() {
-                        Locale::En => format!("Offline: {name} removed from this device"),
-                        Locale::Nl => format!("Offline: {name} van dit apparaat verwijderd"),
-                    }
-                }
-                Err(ApiError::Server(message)) => {
-                    let fallback = this.pick(
-                        "Couldn't delete the player",
-                        "Speler verwijderen lukte niet",
-                    );
-                    this.show_toast(message.unwrap_or_else(|| fallback.to_string()));
-                    return;
-                }
-            };
-            this.saved_players
-                .update(|saved| saved.retain(|p| p.name != name));
-            this.saved_players
-                .with_untracked(|saved| persistence::save_saved_players(saved));
-            this.show_toast(message);
-        });
-    }
-
     pub fn load_saved_players(&self) {
         let this = *self;
         spawn_local(async move {
@@ -430,39 +386,9 @@ impl Manager {
         });
     }
 
-    pub fn load_demo_players(&self) {
-        self.tournament.update(|t| {
-            if !t.has_started() {
-                t.players = DEMO_PLAYERS.iter().map(|name| name.to_string()).collect();
-                t.demo = true;
-            }
-        });
-        self.sheet.set(Sheet::None);
-    }
-
-    pub fn new_tournament(&self, ask_first: bool) {
-        let question = self.pick(
-            "Start a new tournament? Rounds, scores and check-ins are cleared.",
-            "Nieuw toernooi beginnen? Rondes, scores en aanmeldingen worden gewist.",
-        );
-        if ask_first && !confirm(question) {
-            return;
-        }
+    pub fn new_tournament(&self) {
         self.tournament
             .update(|t| *t = t.next_tournament(new_session_id()));
-        self.viewing.set(None);
-        self.sheet.set(Sheet::None);
-    }
-
-    pub fn reset_everything(&self) {
-        let question = self.pick(
-            "Clear the players, rounds and scores?",
-            "Spelers, rondes en scores wissen?",
-        );
-        if !confirm(question) {
-            return;
-        }
-        self.tournament.set(Tournament::new(new_session_id()));
         self.viewing.set(None);
         self.sheet.set(Sheet::None);
     }
@@ -572,15 +498,6 @@ pub fn ManagerPage() -> impl IntoView {
                         <span class="label">{session}</span>
                         <h1 class="top__heading">{heading}</h1>
                     </div>
-                    <button
-                        class="icon-button"
-                        aria-label=move || state.pick("Tournament menu", "Toernooimenu")
-                        on:click=move |_| state.sheet.set(Sheet::Menu)
-                    >
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                            <path d="M4 7h16M4 12h16M4 17h16"></path>
-                        </svg>
-                    </button>
                 </div>
                 <StepRail />
             </header>
@@ -625,9 +542,6 @@ pub fn ManagerPage() -> impl IntoView {
                     <div class="sheet__grabber"></div>
                     <standings::StandingsPanel closable=true />
                 </section>
-            </Presence>
-            <Presence when=Signal::derive(move || state.sheet.get() == Sheet::Menu)>
-                <menu::MenuSheet />
             </Presence>
             // Always mounted: screen readers announce a change in a live region, not a region added with its text.
             <div class="toast" class:toast--shown=move || state.toast.with(Option::is_some) role="status">
@@ -826,7 +740,7 @@ impl Action {
         match self {
             Action::Start => state.start(),
             Action::Lock => state.lock_open_round(),
-            Action::NewTournament => state.new_tournament(false),
+            Action::NewTournament => state.new_tournament(),
             Action::Back => state.viewing.set(None),
         }
     }

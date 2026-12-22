@@ -81,28 +81,18 @@ async function addPlayer(request) {
   }
 }
 
-async function removePlayer(request) {
-  try {
-    const name = cleanName(getQueryParam(request, 'name'));
-    if (!name) return { error: 'Player name is required.', status: 400 };
-    await getDatabase()`DELETE FROM players WHERE name_key = ${name.toLocaleLowerCase()}`;
-    return { ok: true };
-  } catch (error) {
-    console.error(error);
-    throw new Error('Could not delete player.');
-  }
-}
-
 export default async function handler(request, response) {
+  response.setHeader('Cache-Control', 'no-store');
+  // Deletion is available exclusively through the authenticated admin-players endpoint.
+  if (!['GET', 'POST'].includes(request.method)) {
+    response.setHeader('Allow', 'GET, POST');
+    return response.status(405).json({ error: 'Method not allowed.' });
+  }
   try {
     sql = await playerDatabase();
     if (request.method === 'GET') return response.status(200).json(await listPlayers(request));
     if (request.method === 'POST') {
       const result = await addPlayer(request);
-      return response.status(result.status || 200).json(result.status ? { error: result.error } : result);
-    }
-    if (request.method === 'DELETE') {
-      const result = await removePlayer(request);
       return response.status(result.status || 200).json(result.status ? { error: result.error } : result);
     }
     return response.status(405).json({ error: 'Method not allowed.' });

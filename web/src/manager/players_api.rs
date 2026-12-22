@@ -146,18 +146,6 @@ pub async fn save(name: &str) -> Result<String, ApiError> {
         .map_err(|_| ApiError::Server(None))
 }
 
-pub async fn delete(name: &str) -> Result<(), ApiError> {
-    let url = format!("{PLAYERS_URL}?name={}", js_sys::encode_uri_component(name));
-    let response = Request::delete(&url)
-        .send()
-        .await
-        .map_err(|_| ApiError::Offline)?;
-    if !response.ok() {
-        return Err(error_from(response).await);
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

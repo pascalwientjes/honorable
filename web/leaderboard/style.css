@@ -22,9 +22,6 @@
 .season-stats>div { display: flex; align-items: baseline; gap: 12px; }
 .season-stat__label { font: 500 11px var(--display); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
 .season-stats strong { font: 600 23px var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
-.season-source { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--holo-line); background: #10171e; border-radius: 2px; }
-.season-source button { min-height: 38px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font: 600 12px var(--display); }
-.season-source button[aria-pressed="true"] { background: #f0b35a; color: #16110a; }
 .season-notice { display: flex; align-items: center; gap: 9px; margin: 16px 0 42px; color: #b2a08a; font-size: 11px; line-height: 1.6; min-height: 28px; }
 .season-notice__dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .season-notice--live { color: var(--muted); }
@@ -114,7 +111,6 @@
   .season-stats>div { flex-direction: row; align-items: baseline; gap: 8px; }
   .season-stat__label { font-size: 9px; letter-spacing: .06em; }
   .season-stats strong { font-size: 20px; }
-  .season-source button { flex: 1; }
   .season-notice { font-size: 10px; margin-bottom: 28px; align-items: flex-start; }
   .season-notice__dot { margin-top: 6px; }
   .leaderboard-section-title { margin-bottom: 16px; }
@@ -146,3 +142,14 @@
   .season-table td strong { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) { .contender { animation: none; } .leaderboard-scroll { scroll-behavior: auto; } }
+
+/* Set names can span several words; keep them readable without crowding the totals. */
+.season-emblem>strong { max-width: 180px; font-size: 19px; line-height: 1.2; letter-spacing: .02em; text-align: center; margin-top: 6px; }
+.season-stats { width: 100%; gap: 32px; }
+.season-stats>div:first-child { margin-right: auto; }
+.season-stats>div:first-child strong { max-width: 430px; font-size: 21px; overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .season-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
+  .season-stats>div:first-child { grid-column: 1/-1; margin-right: 0; align-items: flex-start; flex-direction: column; }
+  .season-stats>div:first-child strong { font-size: 23px; }
+}

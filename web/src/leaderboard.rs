@@ -1,4 +1,4 @@
-//! Public season standings. Sample scores stay in this page and never touch player or tournament records.
+//! Live public season standings with the latest released set as the season name.
 use crate::app_bar::{App, AppBar};
 use crate::i18n::Locale;
 use leptos::prelude::*;
@@ -17,7 +17,8 @@ struct Player {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 struct Season {
-    year: i32,
+    #[serde(rename = "seasonName")]
+    name: String,
     tournaments: u32,
     players: Vec<Player>,
 }
@@ -39,27 +40,6 @@ fn ranked(mut players: Vec<Player>) -> Vec<Player> {
         previous = Some(player.points);
     }
     players
-}
-
-fn sample_season(year: i32) -> Season {
-    let scores = [108, 76, 57, 81, 43, 64, 49, 36, 89, 70, 28, 96];
-    Season {
-        year,
-        tournaments: 12,
-        players: ranked(
-            crate::manager::DEMO_PLAYERS
-                .iter()
-                .enumerate()
-                .map(|(index, name)| Player {
-                    id: index as u32 + 1,
-                    name: name.to_string(),
-                    points: scores[index],
-                    played: 8 + (index as u32 % 5),
-                    rank: 0,
-                })
-                .collect(),
-        ),
-    }
 }
 
 fn initials(name: &str) -> String {
@@ -85,8 +65,6 @@ pub fn LeaderboardPage() -> impl IntoView {
             .unwrap_or_default(),
     );
     let t = move |en: &'static str, nl: &'static str| locale.get().pick(en, nl);
-    let year = js_sys::Date::new_0().get_full_year() as i32;
-    let sample = RwSignal::new(true);
     let live = RwSignal::new(None::<Season>);
     let loading = RwSignal::new(false);
     let failed = RwSignal::new(false);
@@ -123,13 +101,8 @@ pub fn LeaderboardPage() -> impl IntoView {
             }
         });
     };
-    let season = Memo::new(move |_| {
-        if sample.get() {
-            Some(sample_season(year))
-        } else {
-            live.get()
-        }
-    });
+    let season = live;
+    fetch_live();
     let players = Memo::new(move |_| {
         season.with(|s| s.as_ref().map(|s| s.players.clone()).unwrap_or_default())
     });
@@ -154,26 +127,21 @@ pub fn LeaderboardPage() -> impl IntoView {
                             <h1>{move || t("The race for", "De strijd om")}<br/><span>{move || t("the crown.", "de kroon.")}</span></h1>
                             <p>{move || t("Every table. Every point. One champion.", "Elke tafel. Elk punt. Eén kampioen.")}<br/>{move || t("Follow Arnhem’s finest on their way to the top.", "Volg de spelers van Arnhem op weg naar de top.")}</p>
                         </div>
-                        <div class="season-emblem" aria-hidden="true"><div class="season-emblem__orbit"></div><span class="season-emblem__sun season-emblem__sun--one"></span><span class="season-emblem__sun season-emblem__sun--two"></span><Trophy/><span>"TWIN SUNS"</span><strong>{move || season.with(|s| s.as_ref().map_or(year, |s| s.year))}</strong></div>
+                        <div class="season-emblem" aria-hidden="true"><div class="season-emblem__orbit"></div><span class="season-emblem__sun season-emblem__sun--one"></span><span class="season-emblem__sun season-emblem__sun--two"></span><Trophy/><span>"TWIN SUNS"</span><strong>{move || season.with(|s| s.as_ref().map_or_else(|| t("Current season", "Huidig seizoen").to_string(), |s| s.name.clone()))}</strong></div>
                     </header>
                     <section class="season-toolbar" aria-label=move || t("Season overview", "Seizoensoverzicht")>
                         <div class="season-stats">
-                            <div><span class="season-stat__label">{move || t("Season", "Seizoen")}</span><strong>{move || season.with(|s| s.as_ref().map_or(year, |s| s.year))}</strong></div>
+                            <div><span class="season-stat__label">{move || t("Season", "Seizoen")}</span><strong>{move || season.with(|s| s.as_ref().map_or_else(|| t("Current season", "Huidig seizoen").to_string(), |s| s.name.clone()))}</strong></div>
                             <div><span class="season-stat__label">{move || t("Players", "Spelers")}</span><strong>{move || season.with(|s| s.as_ref().map_or("—".to_string(), |s| s.players.len().to_string()))}</strong></div>
                             <div><span class="season-stat__label">{move || t("Tournaments", "Toernooien")}</span><strong>{move || season.with(|s| s.as_ref().map_or("—".to_string(), |s| s.tournaments.to_string()))}</strong></div>
                         </div>
-                        <div class="season-source" role="group" aria-label=move || t("Standings source", "Bron van de ranglijst")>
-                            <button type="button" aria-pressed=move || sample.get().to_string() on:click=move |_| sample.set(true)>{move || t("Sample players", "Voorbeeldspelers")}</button>
-                            <button type="button" aria-pressed=move || (!sample.get()).to_string() on:click=move |_| { sample.set(false); fetch_live(); }>{move || t("Live season", "Live seizoen")}</button>
-                        </div>
                     </section>
-                    <div class="season-notice" class:season-notice--live=move || !sample.get() role="status">
+                    <div class="season-notice season-notice--live" role="status">
                         <span class="season-notice__dot"></span>
-                        {move || if sample.get() { t("Preview · Sample players and scores for testing. These results do not affect the real season.", "Voorbeeld · Spelers en scores om te testen. Deze resultaten tellen niet mee voor het echte seizoen.") }
-                            else if loading.get() { t("Updating season standings…", "Seizoensranglijst bijwerken…") }
+                        {move || if loading.get() { t("Updating season standings…", "Seizoensranglijst bijwerken…") }
                             else if failed.get() { t("Live standings could not be loaded. Please try again.", "De live ranglijst kon niet worden geladen. Probeer het opnieuw.") }
                             else { t("Live standings · Completed tournaments in the current season. Tied players share a rank.", "Live ranglijst · Afgeronde toernooien in het huidige seizoen. Gelijke scores delen een plaats.") }}
-                        <Show when=move || !sample.get()><button type="button" class="season-refresh" disabled=move || loading.get() on:click=move |_| fetch_live()>{move || t("Refresh", "Vernieuwen")}</button></Show>
+                        <button type="button" class="season-refresh" disabled=move || loading.get() on:click=move |_| fetch_live()>{move || t("Refresh", "Vernieuwen")}</button>
                     </div>
                     <Show when=move || !players.with(|p| p.is_empty())>
                         <section class="podium-section" aria-labelledby="podium-title">
@@ -208,7 +176,7 @@ pub fn LeaderboardPage() -> impl IntoView {
                             </table></div>
                         </section>
                     </Show>
-                    <Show when=move || !sample.get() && !loading.get() && !failed.get() && players.with(|p| p.is_empty())>
+                    <Show when=move || !loading.get() && !failed.get() && players.with(|p| p.is_empty())>
                         <section class="season-empty"><Trophy/><h2>{move || t("A new season. A blank slate.", "Een nieuw seizoen. Een schone lei.")}</h2><p>{move || t("The first completed tournament starts the race. Your place on the podium is waiting.", "Het eerste afgeronde toernooi opent de strijd. Je plek op het podium wacht op je.")}</p><a class="button" href="/manager/">{move || t("Start a tournament", "Start een toernooi")}</a></section>
                     </Show>
                     <footer class="season-footer"><span class="season-footer__suns" aria-hidden="true">"● ◦"</span><p>{move || t("Built at the table. Earned one point at a time.", "Verdiend aan tafel. Punt voor punt.")}</p><span>"SWU ARNHEM · TWIN SUNS"</span></footer>
@@ -261,26 +229,5 @@ mod tests {
             vec![("Ahsoka", 1), ("Leia", 1), ("Zeb", 3), ("Rex", 4)]
         );
         assert!(ranked(vec![]).is_empty());
-    }
-    #[test]
-    fn sample_data_uses_all_manager_demo_players_and_has_a_clear_podium() {
-        let season = sample_season(2026);
-        assert_eq!(season.players.len(), crate::manager::DEMO_PLAYERS.len());
-        assert_eq!(
-            season
-                .players
-                .iter()
-                .take(3)
-                .map(|p| p.name.as_str())
-                .collect::<Vec<_>>(),
-            vec!["Ahsoka", "Sabine", "Leia"]
-        );
-        assert!(
-            season
-                .players
-                .iter()
-                .all(|p| p.played <= season.tournaments)
-        );
-        assert_eq!(initials("Din Djarin"), "DD");
     }
 }

@@ -1,3 +1,4 @@
+import { currentSet } from '../server/swu-sets.js';
 import { tournamentDatabase } from '../server/tournaments-store.js';
 
 // A public view of the same completed results and season cutoff used by player administration.
@@ -9,6 +10,7 @@ export default async function handler(req, res) {
   }
   try {
     const sql = await tournamentDatabase();
+    const setName = currentSet();
     const [season] = await sql`WITH eligible AS (
       SELECT t.id FROM tournaments t, tournament_season s
       WHERE t.finished AND t.day >= date_trunc('year', now() AT TIME ZONE 'Europe/Amsterdam')::date
@@ -22,7 +24,7 @@ export default async function handler(req, res) {
     ) SELECT extract(year FROM now() AT TIME ZONE 'Europe/Amsterdam')::int AS year,
       (SELECT count(*)::int FROM eligible) AS tournaments,
       COALESCE((SELECT jsonb_agg(scores ORDER BY points DESC,lower(name),id) FROM scores),'[]'::jsonb) AS players`;
-    return res.json(season);
+    return res.json({...season, seasonName: (await setName).name});
   } catch {
     return res.status(503).json({ error: 'Season standings are temporarily unavailable. Please try again.' });
   }

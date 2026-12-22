@@ -78,3 +78,12 @@ test('player administration rejects anonymous reads and protects edit/delete req
   const unsupported = response(); await handler({method:'POST',headers:{}},unsupported);
   assert.equal(unsupported.statusCode,405);
 });
+
+test('the public player endpoint rejects deletion before connecting to the database', async () => {
+  const {default:handler}=await import('../api/players.js');
+  const res=response();
+  await handler({method:'DELETE',query:{name:'Leia'},headers:{}},res);
+  assert.equal(res.statusCode,405);
+  assert.equal(res.headers.Allow,'GET, POST');
+  assert.equal(res.headers['Cache-Control'],'no-store');
+});

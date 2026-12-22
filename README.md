@@ -31,7 +31,7 @@ trunk serve leaderboard/index.html --open # the season leaderboard
 cargo test                               # the tests of all apps
 ```
 
-Offline support is only switched on in release builds. `trunk serve` has no Vercel API: the calendar needs `/api/events` and the manager needs `/api/players`. Use `vercel dev` with the built site and the database environment variables for the calendar, or **Load 12 demo players** in the manager's menu to test the manager without an API. Calendar years already fetched from the API are available offline; a first visit requires a connection.
+Offline support is only switched on in release builds. `trunk serve` has no Vercel API: the calendar needs `/api/events` and the manager needs `/api/players`. Use `vercel dev` with the built site and database environment variables to test shared players, tournaments, live standings and calendar data. The manager has no demo-player loader or player-administration menu. Calendar years already fetched from the API are available offline; a first visit requires a connection.
 
 `bash scripts/vercel-build.sh` builds the whole site into `dist/`, as Vercel does.
 
@@ -49,7 +49,7 @@ Deploy the site over HTTPS, open an app on the phone, and choose **Add to Home S
 
 Do not commit the real connection string. For local development, copy `.env.example` to `.env.local` and fill in the pooled Neon connection string. Vercel environment-variable changes apply to new deployments, so redeploy after changing them.
 
-The tournament manager’s player database is intentionally public: anyone who can open the app can add or delete names. The admin overview and editing endpoint require the admin login and two-factor verification.
+The tournament manager’s player database is intentionally public: anyone who can open the app can read or add names. Deleting shared players is available only in the authenticated admin; the public `/api/players` endpoint accepts GET and POST and rejects DELETE. The admin overview and editing endpoint require the admin login and two-factor verification.
 
 ## Project structure
 
@@ -72,7 +72,7 @@ The tournament manager’s player database is intentionally public: anyone who c
 
 - The tournament is stored under `twin_suns.manager.tournament.v1` in `localStorage`; the old manager's `holotable-session-v1` is read once and left in place.
 - Open tabs follow each other's changes, so two tabs don't overwrite each other.
-- Player database add/delete access remains public. Calendar writes require an allowlisted Vercel login and app-level two-factor verification; see Calendar administration below.
+- Player database reads and additions remain public; player deletion requires the authenticated admin endpoint. Calendar writes require an allowlisted Vercel login and app-level two-factor verification; see Calendar administration below.
 
 ## Keeping this document current
 
@@ -137,7 +137,7 @@ The admin shell lives in `admin/` and is deployed at `/swu-beheer/`; Vercel func
 
 Open **Players** in `/swu-beheer/` for a searchable overview of all shared players, their tournament counts and last-played dates. Edit a player to change their name or correct these statistics. Renaming retains the same database record and creation date; duplicate names are rejected case-insensitively without merging records. The overview also shows each player’s current season points. Delete asks for confirmation before permanently removing the player profile and participation statistics; shared tournament results retain the saved name and points, with the deleted profile link cleared. Existing tournaments stored in browsers keep their saved names and results. A player added again through the tournament manager creates a new shared profile.
 
-This uses the existing `players` table, with no import or new environment variables. `GET`, `PATCH` and `DELETE /api/admin-players` require a fully verified administrator; mutations also require the configured same-origin header. `server/players-store.js` shares table initialization with the existing public manager API, whose response formats and add/delete behavior remain compatible. Concurrent edits use last-save-wins.
+This uses the existing `players` table, with no import or new environment variables. `GET`, `PATCH` and `DELETE /api/admin-players` require a fully verified administrator; mutations also require the configured same-origin header. `server/players-store.js` shares table initialization with the existing public manager API, whose read and add response formats remain compatible. Public deletion is disabled; DELETE requests receive 405 before database access. Concurrent edits use last-save-wins.
 
 ### Draw calculator
 
@@ -155,13 +155,15 @@ New real tournaments are saved from round 1 onward, with totals from locked roun
 
 `POST /api/tournaments` accepts automatic manager snapshots; authenticated `GET` and `PATCH` provide administration, and authenticated `DELETE` with an explicit reset confirmation resets the season cutoff. Admin mutations require the configured same-origin header. Saves use a single database transaction, unique tournament IDs and monotonic round progress to make retries safe. The device keeps a durable outbox and retries on reconnect or reopening the manager. Keep that device’s browser data until offline reports have uploaded. Results from older browser sessions without a recorded start date stay local; historical tournaments cannot be reconstructed from the old participation counts.
 
-The `tournaments`, `tournament_results` and `tournament_season` tables are created automatically on first use using the existing database connection. No new environment variables or manual migration are required. Shared profile deletion detaches its archived results; recreating the same name creates a new profile and does not inherit the deleted profile’s season points. Public player management and tournament submission retain the manager’s existing public access model.
+The `tournaments`, `tournament_results` and `tournament_season` tables are created automatically on first use using the existing database connection. No new environment variables or manual migration are required. Shared profile deletion detaches its archived results; recreating the same name creates a new profile and does not inherit the deleted profile’s season points. Reading/adding player names and submitting tournament snapshots remain public. Player deletion and tournament corrections require the authenticated admin endpoints.
 
 ### Public season leaderboard and navigation
 
 Open `/leaderboard/` from **Leaderboard** (Dutch: **Ranglijst**) in the shared navigation. The page matches the calendar’s dark surfaces, amber accents, ice-blue borders and typography. A gold season-leader card is flanked by silver and bronze challengers on larger screens; phones give the leader a full-width card above the other two. The complete standings show ranks, tournaments played and season points. Tied scores share a competition rank (1, 1, 3); names sort alphabetically within ties.
 
-For testing, the page opens with clearly labelled **Sample players**: the manager’s 12 demo players and fictional scores. This preview never creates players, tournaments or points in the database. **Live season** fetches `/api/leaderboard`, showing real completed-tournament totals under the same year/reset rules as player administration. Refresh reloads live results; loading, unavailable and empty-season states are explicit. Live standings require a connection and are not cached as an offline snapshot. The app shell and sample preview work offline after installation.
+The page loads live results automatically from `/api/leaderboard`, showing real completed-tournament totals under the same year/reset rules as player administration. There are no sample players, fictional scores or preview toggles. Refresh reloads live results; loading, unavailable and empty-season states are explicit. Live standings require a connection and are not cached as an offline snapshot. The installed app shell opens offline and reports that live standings are unavailable.
+
+The season display name is the latest released SWU game set rather than a year. `server/swu-sets.js` uses the documented public `GET https://api.swu-db.com/sets` feed ([SWU-DB API documentation](https://www.swu-db.com/api)). SWU-DB is a separate site from swudb.com, for which a documented public set API could not be verified. Selection uses release dates in Europe/Amsterdam, ignores future releases, and excludes promo, exclusive, gift-box and intro collections. Released game sets such as Icons are eligible. Set names are fetched server-side and cached for six hours per function instance; concurrent reads share the request. Failures retain the last good catalogue and retry after five minutes, with a bundled catalogue verified from [the set list](https://www.swu-db.com/sets) on 2026-12-22 as the cold-start fallback. `server/swu-sets.json` holds that fallback. No API key or new environment variables are required. The name updates independently of points: existing calendar-year totals and the admin season-reset cutoff still determine which results count.
 
 Below 1080px the shared header uses a **Menu** button instead of page tabs. It opens a right-hand drawer containing Events, Tournament, Leaderboard, Life counter and Calculator. The panel slides and the background fades on both opening and closing; page selections finish the closing animation before navigation. Escape, the close button and tapping outside dismiss it. The native modal dialog contains keyboard focus and returns it to the menu button when closed. Resizing to desktop dismisses the drawer. Reduced-motion preferences remove the sliding animation. EN/NL remains available in the header across all pages.
 

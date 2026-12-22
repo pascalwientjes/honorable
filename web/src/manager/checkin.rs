@@ -18,7 +18,7 @@ pub struct Rows {
     pub new_name: Option<String>,
 }
 
-/// Splits the saved players, plus anyone checked in who isn't saved (added offline, demo players), into last
+/// Splits the saved players, plus anyone checked in who isn't saved (added offline), into last
 /// time's players (the latest day anyone played) and the rest, each A–Z and filtered by the search.
 pub fn rows(saved: &[SavedPlayer], checked_in: &[String], query: &str) -> Rows {
     let mut everyone: Vec<SavedPlayer> = saved.to_vec();

@@ -44,3 +44,18 @@
 @media (min-width: 1080px) { .app-bar { padding-inline: max(24px, env(safe-area-inset-left)); gap: 22px; } .app-bar__brand { font-size: 18px; } .app-bar__tabs { display: flex; } .app-bar__menu-button { display: none; } }
 @media (max-width: 380px) { .app-bar { gap: 8px; padding-inline: 12px; } .app-bar__brand { font-size: 13px; gap: 6px; } .app-bar__menu-button span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .app-menu__panel, .app-menu__scrim { animation-duration: .01ms; } .app-menu__link { transition: none; } }
+
+
+/* Same-origin document transitions for all five apps. Speculation rules warm the destination HTML;
+   these rules provide the visual transition while the shared header stays in place. */
+@view-transition { navigation: auto; }
+.app-bar { view-transition-name: app-bar; }
+::view-transition-group(root), ::view-transition-group(app-bar) { animation-duration: .2s; }
+::view-transition-old(root) { animation: app-page-out .18s ease-in both; }
+::view-transition-new(root) { animation: app-page-in .22s ease-out both; }
+@keyframes app-page-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes app-page-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

@@ -272,12 +272,6 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 
 /* ---------- Motion ---------- */
 
-/* Between the Events and Tournament tabs the page crossfades while the app bar stays put (browsers that can). */
-@view-transition { navigation: auto; }
-.app-bar { view-transition-name: app-bar; }
-::view-transition-old(root) { animation: .18s ease-in both fade-out; }
-::view-transition-new(root) { animation: .24s cubic-bezier(.2, .8, .3, 1) both view-in; }
-
 /* A pressed control gives a little, as in a native app. */
 .button, .primary, .icon-button, .segmented__option, .filter, .rail__step, .event-row, .next-up, .pick, .player-row,
 .points__option, .standings-bar, .chip, .cell, .app-bar__tab {

@@ -1,0 +1,16 @@
+<!-- Document-only prefetch: prepare public navigation without running another app in the background. -->
+<script type="speculationrules">
+{
+  "prefetch": [
+    {
+      "where": {
+        "and": [
+          { "href_matches": ["/", "/manager/", "/life-counter/", "/calculator/", "/leaderboard/"] },
+          { "selector_matches": ".app-bar__brand, .app-bar__tab:not([aria-current]), .app-menu__link:not([aria-current])" }
+        ]
+      },
+      "eagerness": "moderate"
+    }
+  ]
+}
+</script>

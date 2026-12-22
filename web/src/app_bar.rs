@@ -86,17 +86,35 @@ pub fn AppBar(
     on_cleanup(move || storage_listener.remove());
     let menu = NodeRef::<leptos::html::Dialog>::new();
     let expanded = RwSignal::new(false);
+    let closing = RwSignal::new(false);
+    let cycle = StoredValue::new(0_u32);
     let close_menu = move || {
-        expanded.set(false);
+        if closing.get_untracked() {
+            return;
+        }
+        let token = cycle.get_value() + 1;
+        cycle.set_value(token);
+        let animate = expanded.get_untracked();
+        batch(move || {
+            expanded.set(false);
+            closing.set(animate);
+        });
+        if !animate {
+            if let Some(dialog) = menu.get() {
+                dialog.close();
+            }
+            return;
+        }
         set_timeout(
             move || {
-                if !expanded.get_untracked() {
+                if cycle.get_value() == token {
                     if let Some(dialog) = menu.get() {
                         dialog.close();
                     }
+                    closing.set(false);
                 }
             },
-            std::time::Duration::from_millis(300),
+            menu_motion_duration(),
         );
     };
     let resize = window_event_listener(leptos::ev::resize, move |_| {
@@ -106,7 +124,9 @@ pub fn AppBar(
             .flatten()
             .is_some_and(|m| m.matches())
         {
+            cycle.update_value(|value| *value += 1);
             expanded.set(false);
+            closing.set(false);
             if let Some(dialog) = menu.get() {
                 dialog.close();
             }
@@ -143,8 +163,19 @@ pub fn AppBar(
                 aria-expanded=move || expanded.get().to_string() aria-controls="app-navigation"
                 on:click=move |_| {
                     if let Some(dialog) = menu.get() {
+                        if dialog.open() { return; }
+                        expanded.set(false);
+                        closing.set(false);
                         if dialog.show_modal().is_ok() {
-                            set_timeout(move || expanded.set(true), std::time::Duration::from_millis(16));
+                            let token = cycle.get_value() + 1;
+                            cycle.set_value(token);
+                            // Native focus happens at the final, untransformed position. Start the visual
+                            // slide only after that layout has painted, rather than racing a 16ms timer.
+                            request_animation_frame(move || request_animation_frame(move || {
+                                if cycle.get_value() == token {
+                                    expanded.set(true);
+                                }
+                            }));
                         }
                     }
                 }>
@@ -162,7 +193,7 @@ pub fn AppBar(
                 })}
             </div>
         </header>
-        <dialog node_ref=menu id="app-navigation" class="app-menu" class:app-menu--open=move || expanded.get()
+        <dialog node_ref=menu id="app-navigation" class="app-menu" class:app-menu--open=move || expanded.get() class:app-menu--closing=move || closing.get()
             aria-labelledby="app-menu-title"
             on:cancel=move |event: leptos::ev::Event| { event.prevent_default(); close_menu(); }>
             <button class="app-menu__scrim" type="button" tabindex="-1"
@@ -176,14 +207,13 @@ pub fn AppBar(
                     </button>
                 </div>
                 <nav class="app-menu__links" aria-label=move || locale.get().pick("Pages", "Pagina’s")>
-                    {App::ALL.into_iter().enumerate().map(|(index, app)| view! {
+                    {App::ALL.into_iter().map(|app| view! {
                         <a class="app-menu__link" href=app.href() aria-current=(app == active).then_some("page")
-                            style=format!("--item: {index}")
                             on:click=move |event| {
                                 if event.button() == 0 && !event.ctrl_key() && !event.meta_key() && !event.shift_key() && !event.alt_key() {
                                     event.prevent_default();
                                     close_menu();
-                                    set_timeout(move || { let _ = window().location().set_href(app.href()); }, std::time::Duration::from_millis(300));
+                                    set_timeout(move || { let _ = window().location().set_href(app.href()); }, menu_motion_duration());
                                 }
                             }>
                             <span class="app-menu__icon">{app.icon()}</span>
@@ -195,6 +225,20 @@ pub fn AppBar(
                 <div class="app-menu__footer"><span class="app-menu__suns" aria-hidden="true">"● ◦"</span><p>{move || locale.get().pick("One community. Two suns.", "Eén community. Twee zonnen.")}</p><span>"STAR WARS: UNLIMITED · ARNHEM"</span></div>
             </div>
         </dialog>
+    }
+}
+
+/// Keep the native dialog in the top layer through the exit animation, unless motion is reduced.
+fn menu_motion_duration() -> std::time::Duration {
+    if window()
+        .match_media("(prefers-reduced-motion: reduce)")
+        .ok()
+        .flatten()
+        .is_some_and(|query| query.matches())
+    {
+        std::time::Duration::ZERO
+    } else {
+        std::time::Duration::from_millis(300)
     }
 }
 

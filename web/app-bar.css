@@ -13,19 +13,25 @@
 .app-bar__language-option[aria-pressed="true"] { background: #f0b35a; color: #16110a; }
 .app-bar__menu-button { order: 3; display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; min-width: 44px; padding: 0 10px; background: transparent; border: 1px solid #6fd3ff44; color: #e7e9ee; cursor: pointer; font: 600 12px "Chakra Petch", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .app-bar :is(a,button):focus-visible, .app-menu :is(a,button):focus-visible { outline: 2px solid #f0b35a; outline-offset: 3px; }
-.app-menu { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; margin: 0; border: 0; background: transparent; color: #e7e9ee; overflow: hidden; overscroll-behavior: contain; }
+.app-menu { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; margin: 0; border: 0; background: transparent; color: #e7e9ee; overflow: hidden; overflow: clip; overscroll-behavior: contain; }
 .app-menu::backdrop { background: transparent; }
-.app-menu__scrim { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: #02050bc9; opacity: 0; transition: opacity .3s ease; cursor: pointer; }
-.app-menu__panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(88vw, 390px); display: flex; flex-direction: column; padding: max(28px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) 24px; background: radial-gradient(ellipse at 100% 0, #16304066, transparent 60%), #0b1017; border-left: 1px solid #6fd3ff40; box-shadow: -24px 0 80px #0006; transform: translateX(100%); transition: transform .3s cubic-bezier(.22, 1, .36, 1); overflow-y: auto; overscroll-behavior: contain; }
-.app-menu--open .app-menu__scrim { opacity: 1; }
-.app-menu--open .app-menu__panel { transform: translateX(0); }
+.app-menu__scrim { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: #02050bc9; opacity: 0; cursor: pointer; }
+.app-menu__panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(88vw, 390px); display: flex; flex-direction: column; padding: max(28px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) 24px; background: radial-gradient(ellipse at 100% 0, #16304066, transparent 60%), #0b1017; border-left: 1px solid #6fd3ff40; box-shadow: -24px 0 80px #0006; opacity: 0; transform: translate3d(0, 0, 0); backface-visibility: hidden; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+/* The resting layout stays on-screen for native dialog autofocus. Only the animation moves it. */
+.app-menu--open .app-menu__scrim { opacity: 1; animation: app-menu-fade-in .3s ease both; }
+.app-menu--open .app-menu__panel { opacity: 1; animation: app-menu-slide-in .3s cubic-bezier(.22, 1, .36, 1) both; }
+.app-menu--closing .app-menu__scrim { animation: app-menu-fade-out .3s ease both; }
+.app-menu--closing .app-menu__panel { opacity: 1; animation: app-menu-slide-out .3s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+@keyframes app-menu-slide-in { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes app-menu-slide-out { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+@keyframes app-menu-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes app-menu-fade-out { from { opacity: 1; } to { opacity: 0; } }
 .app-menu__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 28px; border-bottom: 1px solid #ffffff14; }
 .app-menu__eyebrow { font: 600 11px "Chakra Petch", system-ui, sans-serif; letter-spacing: .2em; color: #f0b35a; }
 .app-menu__head h2 { margin: 10px 0 0; font: 600 24px/1.15 "Chakra Petch", system-ui, sans-serif; max-width: 200px; }
 .app-menu__close { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; background: #ffffff06; border: 1px solid #ffffff20; border-radius: 2px; color: #c3c8d1; cursor: pointer; }
 .app-menu__links { display: grid; gap: 8px; margin: 24px 0; }
-.app-menu__link { display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 10px 14px; border: 1px solid transparent; color: #b1bdcb; text-decoration: none; font: 600 17px "Chakra Petch", system-ui, sans-serif; transform: translateX(16px); opacity: 0; transition: opacity .2s ease, transform .2s ease, background-color .18s ease; }
-.app-menu--open .app-menu__link { transform: none; opacity: 1; transition-delay: calc(40ms + var(--item) * 25ms), calc(40ms + var(--item) * 25ms), 0s; }
+.app-menu__link { display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 10px 14px; border: 1px solid transparent; color: #b1bdcb; text-decoration: none; font: 600 17px "Chakra Petch", system-ui, sans-serif; transition: background-color .18s ease, color .18s ease; }
 .app-menu__link[aria-current="page"] { border-color: #f0b35a45; color: #f0b35a; background: linear-gradient(90deg, #f0b35a15, #f0b35a03); }
 .app-menu__link:hover { background-color: #ffffff07; color: #fff; }
 .app-menu__icon { display: grid; place-items: center; width: 30px; }
@@ -37,4 +43,4 @@
 .app-menu__footer>span:last-child { font: 500 9px "Chakra Petch", system-ui, sans-serif; color: #687889; letter-spacing: .15em; }
 @media (min-width: 1080px) { .app-bar { padding-inline: max(24px, env(safe-area-inset-left)); gap: 22px; } .app-bar__brand { font-size: 18px; } .app-bar__tabs { display: flex; } .app-bar__menu-button { display: none; } }
 @media (max-width: 380px) { .app-bar { gap: 8px; padding-inline: 12px; } .app-bar__brand { font-size: 13px; gap: 6px; } .app-bar__menu-button span { display: none; } }
-@media (prefers-reduced-motion: reduce) { .app-menu__panel, .app-menu__scrim, .app-menu__link { transition-duration: .01ms; transition-delay: 0s; } }
+@media (prefers-reduced-motion: reduce) { .app-menu__panel, .app-menu__scrim { animation-duration: .01ms; } .app-menu__link { transition: none; } }

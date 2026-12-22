@@ -1,7 +1,7 @@
 import { body, sameOrigin, session } from '../server/auth.js';
 import { PlayerError } from '../server/players.js';
-import { validateTournament } from '../server/tournaments.js';
-import { tournamentDatabase, saveTournament, listTournaments } from '../server/tournaments-store.js';
+import { validateTournament, validateTournamentDelete } from '../server/tournaments.js';
+import { tournamentDatabase, saveTournament, listTournaments, deleteTournament } from '../server/tournaments-store.js';
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   try {
@@ -12,11 +12,13 @@ export default async function handler(req,res) {
       if (!await session(req)) return res.status(401).json({error:'Sign in and complete two-factor authentication.'});
     }
     const value = req.method === 'GET' ? null : body(req);
-    if (req.method === 'DELETE' && value.confirm !== 'RESET SEASON') throw new PlayerError('Confirm the season reset.');
+    const resetSeason = req.method === 'DELETE' && value?.confirm === 'RESET SEASON' && value?.id === undefined;
+    const deleteId = req.method === 'DELETE' && !resetSeason ? validateTournamentDelete(value) : null;
     const t = ['POST','PATCH'].includes(req.method) ? validateTournament(value,admin) : null;
     const sql = await tournamentDatabase();
     if (req.method === 'GET') return res.json(await listTournaments(sql));
-    if (req.method === 'DELETE') await sql`UPDATE tournament_season SET reset_at=now() WHERE id=1`;
+    if (deleteId) return res.json(await deleteTournament(sql, deleteId));
+    if (resetSeason) await sql`UPDATE tournament_season SET reset_at=now() WHERE id=1`;
     else await saveTournament(sql,t,admin);
     return res.json({ok:true});
   } catch(error) {

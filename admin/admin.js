@@ -332,6 +332,13 @@ async function removePlayer(player) {
     dirty = false; if (await playerOverview()) status('Player deleted.');
   } catch (error) { status(error.message); } finally { playerControls(false); }
 }
+function refreshVisiblePlayers() {
+  if (authenticated && !playerBusy && !$('players-overview').hidden) playerOverview();
+}
+window.addEventListener('focus', refreshVisiblePlayers);
+window.addEventListener('storage', event => {
+  if (event.key === 'twin_suns.season.changed.v1') refreshVisiblePlayers();
+});
 $('player-search').addEventListener('input', renderPlayers);
 playerForm.addEventListener('input', () => { dirty = true; });
 playerForm.addEventListener('submit', async event => {
@@ -353,7 +360,7 @@ async function tournamentOverview() {
   show('tournaments-overview'); status('Loading tournaments…');
   try {
     const [records, profiles] = await Promise.all([api('/api/tournaments'), api('/api/admin-players')]);
-    if (requestId !== renderId || route !== 'tournaments') return;
+    if (requestId !== renderId || route !== 'tournaments') return false;
     players = profiles;
     $('tournament-list').replaceChildren();
     if (!records.length) $('tournament-list').textContent = 'Tournaments appear here when the manager starts them.';
@@ -363,8 +370,8 @@ async function tournamentOverview() {
       button.onclick = () => editTournament(t);
       const p = document.createElement('p'); p.append(button); $('tournament-list').append(p);
     }
-    status();
-  } catch(error) { if (requestId === renderId) status(error.message); }
+    status(); return true;
+  } catch(error) { if (requestId === renderId) status(error.message); return false; }
 }
 function tournamentRow(result = {}) {
   const row = document.createElement('div'); row.className = 'actions';
@@ -396,18 +403,43 @@ $('tournament-form').onsubmit = async event => {
     const player = players.find(p => p.id === Number(id));
     return { name: player?.name || row.dataset.originalName, playerId: player?.id ?? null, points: Number(row.querySelector('input').value) };
   });
-  playerBusy = true; f.querySelector('fieldset').disabled = true;
+  tournamentControls(true);
   try {
     await api('/api/tournaments', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...editingTournament,day:f.elements.day.value,finished:f.elements.finished.checked,results})});
-    dirty = false; await tournamentOverview(); status('Tournament saved. Season points updated.');
+    notifySeasonChange();
+    dirty = false; if (await tournamentOverview()) status('Tournament saved. Season points updated.');
   } catch(error) { status(error.message); }
-  finally { playerBusy = false; f.querySelector('fieldset').disabled = false; }
+  finally { tournamentControls(false); }
+};
+// Other open pages reload scores after an admin changes the results they are showing.
+function notifySeasonChange() {
+  try { localStorage.setItem('twin_suns.season.changed.v1', `${Date.now()}-${Math.random()}`); } catch {}
+}
+function tournamentControls(busy) {
+  playerBusy = busy;
+  $('tournament-form').querySelector('fieldset').disabled = busy;
+  for (const button of $('tournament-form').querySelectorAll('button')) button.disabled = busy;
+  $('tournament-back').disabled = busy;
+}
+$('tournament-delete').onclick = async () => {
+  if (playerBusy || !editingTournament) return;
+  const tournament = editingTournament;
+  if (!confirm(`Delete the entire tournament from ${tournament.day} (${tournament.id})? All its player results will be removed and season points recalculated. Player profiles are kept. This cannot be undone.`)) return;
+  tournamentControls(true); status('Deleting tournament…');
+  try {
+    await api('/api/tournaments', {method:'DELETE', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:tournament.id, confirm:'DELETE TOURNAMENT'})});
+    notifySeasonChange();
+    dirty = false; editingTournament = null;
+    if (await tournamentOverview()) status('Tournament deleted. Season points updated.');
+  } catch(error) { status(error.message); }
+  finally { tournamentControls(false); }
 };
 $('season-reset').onclick = async () => {
   if (playerBusy || !confirm('Reset all current season points to zero? Tournament history is kept. This cannot be undone.')) return;
   playerBusy = true; $('season-reset').disabled = true;
   try {
     await api('/api/tournaments', {method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:'RESET SEASON'})});
+    notifySeasonChange();
     status('Season reset. New tournaments will count towards season points.');
   } catch(error) { status(error.message); }
   finally { playerBusy = false; $('season-reset').disabled = false; }

@@ -75,6 +75,7 @@ pub struct Manager {
     next_toast: StoredValue<u32>,
     /// Whether pending tournaments are being sent to the player database right now.
     sending: StoredValue<bool>,
+    player_request: StoredValue<u32>,
 }
 
 fn random_below(limit: usize) -> usize {
@@ -370,8 +371,14 @@ impl Manager {
 
     pub fn load_saved_players(&self) {
         let this = *self;
+        let request = this.player_request.get_value() + 1;
+        this.player_request.set_value(request);
         spawn_local(async move {
-            match players_api::list().await {
+            let response = players_api::list().await;
+            if this.player_request.get_value() != request {
+                return;
+            }
+            match response {
                 Ok(mut players) => {
                     // Tournaments not counted in the database yet still count here.
                     for pending in persistence::load_pending_played() {
@@ -413,6 +420,7 @@ pub fn ManagerPage() -> impl IntoView {
         toast: RwSignal::new(None),
         next_toast: StoredValue::new(0),
         sending: StoredValue::new(false),
+        player_request: StoredValue::new(0),
     };
     provide_context(state);
 
@@ -439,6 +447,17 @@ pub fn ManagerPage() -> impl IntoView {
     });
     on_cleanup(move || online.remove());
 
+    let focus = window_event_listener(ev::focus, move |_| state.load_saved_players());
+    let visibility = window_event_listener(ev::visibilitychange, move |_| {
+        if document().visibility_state() == web_sys::VisibilityState::Visible {
+            state.load_saved_players();
+        }
+    });
+    on_cleanup(move || {
+        focus.remove();
+        visibility.remove();
+    });
+
     let escape = window_event_listener(ev::keydown, move |event| {
         if event.key() == "Escape" && state.sheet.get_untracked() != Sheet::None {
             state.sheet.set(Sheet::None);
@@ -448,6 +467,9 @@ pub fn ManagerPage() -> impl IntoView {
 
     // Another tab saved the tournament: follow it, so tabs don't overwrite each other.
     let storage = window_event_listener(ev::storage, move |event| {
+        if event.key().as_deref() == Some("twin_suns.season.changed.v1") {
+            state.load_saved_players();
+        }
         if let Some(tournament) =
             persistence::tournament_from_storage_event(event.key(), event.new_value())
         {

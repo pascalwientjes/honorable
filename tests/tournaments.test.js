@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateTournament } from '../server/tournaments.js';
-import { saveTournament, seasonScores } from '../server/tournaments-store.js';
+import { validateTournament, validateTournamentDelete } from '../server/tournaments.js';
+import { saveTournament, seasonScores, deleteTournament, listTournaments } from '../server/tournaments-store.js';
 import handler from '../api/tournaments.js';
 const valid = {id:'HT-unique-1234',day:'2026-01-02',startedAt:'2026-01-02T18:00:00Z',revision:3,finished:true,results:[{name:'Leia',points:9},{name:'Rex',points:0}]};
 test('tournament validation preserves zero scores, identities and complete status', () => {
@@ -43,4 +43,51 @@ test('tournament administration requires login and writes require the configured
 
 test('admin results reject duplicate profile IDs even under different supplied names', () => {
   assert.throws(() => validateTournament({...valid,results:[{name:'Leia',points:4,playerId:1},{name:'Rex',points:2,playerId:1}]},true));
+});
+
+
+test('tournament deletion requires one valid ID and its own explicit confirmation', () => {
+  assert.equal(validateTournamentDelete({id:valid.id,confirm:'DELETE TOURNAMENT'}),valid.id);
+  for (const value of [null, {}, {id:valid.id}, {id:valid.id,confirm:'RESET SEASON'}, {id:'../all',confirm:'DELETE TOURNAMENT'}, {id:[],confirm:'DELETE TOURNAMENT'}]) {
+    assert.throws(() => validateTournamentDelete(value), {status:400});
+  }
+});
+test('deletion removes results atomically and leaves a marker that blocks old browser uploads', async () => {
+  const statements=[];
+  const sql=(parts,...params)=>{const q={query:parts.join('?'),params};statements.push(q);return q;};
+  sql.transaction=async queries=>{assert.equal(queries.length,2);return [[{id:valid.id}],[]];};
+  assert.deepEqual(await deleteTournament(sql,valid.id),{ok:true,id:valid.id});
+  assert.match(statements[0].query,/SET deleted_at=now\(\), finished=false, corrected=true/);
+  assert.match(statements[0].query,/WHERE id=\? AND deleted_at IS NULL RETURNING id/);
+  assert.deepEqual(statements[0].params,[valid.id]);
+  assert.match(statements[1].query,/DELETE FROM tournament_results WHERE tournament_id=\?/);
+  assert.deepEqual(statements[1].params,[valid.id]);
+  assert.ok(statements.every(s=>!/(DELETE FROM|UPDATE) players/.test(s.query)));
+  sql.transaction=async()=>[[],[]];
+  await assert.rejects(deleteTournament(sql,valid.id),{status:404});
+});
+test('all snapshot write paths ignore deleted tournaments, including stale admin editors', async () => {
+  const statements=[];
+  const sql=(parts,...params)=>{const q={query:parts.join('?'),params};statements.push(q);return q;};
+  sql.transaction=async()=>[[],[],[],[]];
+  await saveTournament(sql,validateTournament(valid));
+  assert.equal(statements.length,4);
+  assert.ok(statements.every(s=>s.query.includes('deleted_at IS NULL')));
+  await assert.rejects(saveTournament(sql,validateTournament(valid),true),{status:404});
+});
+test('deleted tournaments are excluded from history and season totals', async () => {
+  const queries=[];
+  const sql=async parts=>{queries.push(parts.join('?'));return [];};
+  await listTournaments(sql);await seasonScores(sql);
+  assert.ok(queries.every(query=>query.includes('t.deleted_at IS NULL')));
+});
+test('deletion of a specific tournament remains protected by admin login and same-origin checks', async () => {
+  process.env.ADMIN_ORIGIN='https://example.test';
+  const body={id:valid.id,confirm:'DELETE TOURNAMENT'};
+  const anonymous=response();
+  await handler({method:'DELETE',headers:{origin:'https://example.test'},body},anonymous);
+  assert.equal(anonymous.code,401);
+  const crossOrigin=response();
+  await handler({method:'DELETE',headers:{origin:'https://other.test'},body},crossOrigin);
+  assert.equal(crossOrigin.code,403);
 });

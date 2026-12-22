@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     const setName = currentSet();
     const [season] = await sql`WITH eligible AS (
       SELECT t.id FROM tournaments t, tournament_season s
-      WHERE t.finished AND t.day >= date_trunc('year', now() AT TIME ZONE 'Europe/Amsterdam')::date
+      WHERE t.finished AND t.deleted_at IS NULL AND t.day >= date_trunc('year', now() AT TIME ZONE 'Europe/Amsterdam')::date
         AND t.day <= (now() AT TIME ZONE 'Europe/Amsterdam')::date
         AND t.started_at > s.reset_at
         AND t.day >= (s.reset_at AT TIME ZONE 'Europe/Amsterdam')::date

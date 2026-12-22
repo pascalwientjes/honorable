@@ -70,9 +70,7 @@ pub fn LeaderboardPage() -> impl IntoView {
     let failed = RwSignal::new(false);
     let request_id = StoredValue::new(0_u32);
     let fetch_live = move || {
-        if loading.get_untracked() {
-            return;
-        }
+        // A refresh after deletion can supersede an earlier request still in flight.
         let id = request_id.get_value() + 1;
         request_id.set_value(id);
         loading.set(true);
@@ -103,6 +101,24 @@ pub fn LeaderboardPage() -> impl IntoView {
     };
     let season = live;
     fetch_live();
+    let storage = window_event_listener(leptos::ev::storage, move |event| {
+        if event.key().as_deref() == Some("twin_suns.season.changed.v1") {
+            fetch_live();
+        }
+    });
+    let focus = window_event_listener(leptos::ev::focus, move |_| fetch_live());
+    let visibility = window_event_listener(leptos::ev::visibilitychange, move |_| {
+        if document().visibility_state() == web_sys::VisibilityState::Visible {
+            fetch_live();
+        }
+    });
+    let online = window_event_listener(leptos::ev::online, move |_| fetch_live());
+    on_cleanup(move || {
+        storage.remove();
+        focus.remove();
+        visibility.remove();
+        online.remove();
+    });
     let players = Memo::new(move |_| {
         season.with(|s| s.as_ref().map(|s| s.players.clone()).unwrap_or_default())
     });

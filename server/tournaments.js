@@ -1,6 +1,15 @@
 import { PlayerError, isDay, cleanName, playerId } from './players.js';
+export function tournamentId(id) {
+  if (typeof id !== 'string' || !/^[\w-]{4,100}$/.test(id)) throw new PlayerError('Invalid tournament ID.');
+  return id;
+}
+export function validateTournamentDelete(value) {
+  const id = tournamentId(value?.id);
+  if (value.confirm !== 'DELETE TOURNAMENT') throw new PlayerError('Confirm tournament deletion.');
+  return id;
+}
 export function validateTournament(value, admin = false) {
-  if (!value || typeof value.id !== 'string' || !/^[\w-]{4,100}$/.test(value.id)) throw new PlayerError('Invalid tournament ID.');
+  tournamentId(value?.id);
   if (typeof value.startedAt !== 'string' || !Number.isFinite(Date.parse(value.startedAt)) || Date.parse(value.startedAt) > Date.now() + 86400000) throw new PlayerError('Invalid start time.');
   if (!isDay(value.day)) throw new PlayerError('Enter a valid tournament date.');
   if (!Number.isInteger(value.revision) || value.revision < 0 || value.revision > 12) throw new PlayerError('Invalid round count.');

@@ -1,7 +1,7 @@
-import { tournamentDatabase, seasonScores } from '../server/tournaments-store.js';
+import { tournamentDatabase, seasonScores, playerAttendance } from '../server/tournaments-store.js';
 import { session, sameOrigin, body } from '../server/auth.js';
 import { playerId, validatePlayerEdit, PlayerError } from '../server/players.js';
-import { playerDatabase, listAdminPlayers, updatePlayer, deletePlayer } from '../server/players-store.js';
+import { listAdminPlayers, updatePlayer, deletePlayer } from '../server/players-store.js';
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -10,12 +10,16 @@ export default async function handler(req, res) {
     if (!await session(req)) return res.status(401).json({ error: 'Sign in and complete two-factor authentication.' });
     if (req.method === 'GET') {
       const sql = await tournamentDatabase();
+      const attendance = new Map((await playerAttendance(sql)).map(p => [p.id,p]));
       const scores = new Map((await seasonScores(sql)).map(p => [p.id,p.seasonPoints]));
-      return res.json((await listAdminPlayers(sql)).map(p => ({...p,seasonPoints:scores.get(p.id) || 0})));
+      return res.json((await listAdminPlayers(sql)).map(p => ({...p,...attendance.get(p.id),seasonPoints:scores.get(p.id) || 0})));
     }
     if (req.method === 'PATCH') {
       const player = validatePlayerEdit(body(req));
-      return res.json(await updatePlayer(await playerDatabase(), player));
+      const sql = await tournamentDatabase();
+      const updated = await updatePlayer(sql, player);
+      const attendance = (await playerAttendance(sql)).find(p => p.id === updated.id);
+      return res.json({...updated,...attendance});
     }
     const queryId = req.query?.id ?? new URL(req.url || '', 'https://localhost').searchParams.get('id');
     const id = playerId(queryId);

@@ -59,3 +59,14 @@ export async function seasonScores(sql) {
        AND t.day >= (s.reset_at AT TIME ZONE 'Europe/Amsterdam')::date)
     GROUP BY p.id`;
 }
+
+// Attendance follows saved tournament identities, independently of season cutoffs.
+// Legacy day reports are retained for older clients but are not authoritative.
+export async function playerAttendance(sql) {
+  return sql`SELECT p.id, count(DISTINCT t.id)::int AS played,
+    to_char(max(t.day), 'YYYY-MM-DD') AS "lastPlayed"
+    FROM players p
+    LEFT JOIN tournament_results r ON r.player_id=p.id
+    LEFT JOIN tournaments t ON t.id=r.tournament_id AND t.deleted_at IS NULL
+    GROUP BY p.id`;
+}

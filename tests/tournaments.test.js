@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateTournament, validateTournamentDelete } from '../server/tournaments.js';
-import { saveTournament, seasonScores, deleteTournament, listTournaments } from '../server/tournaments-store.js';
+import { saveTournament, seasonScores, deleteTournament, listTournaments, playerAttendance } from '../server/tournaments-store.js';
 import handler from '../api/tournaments.js';
 const valid = {id:'HT-unique-1234',day:'2026-01-02',startedAt:'2026-01-02T18:00:00Z',revision:3,finished:true,results:[{name:'Leia',points:9},{name:'Rex',points:0}]};
 test('tournament validation preserves zero scores, identities and complete status', () => {
@@ -90,4 +90,15 @@ test('deletion of a specific tournament remains protected by admin login and sam
   const crossOrigin=response();
   await handler({method:'DELETE',headers:{origin:'https://other.test'},body},crossOrigin);
   assert.equal(crossOrigin.code,403);
+});
+
+test('attendance counts only remaining tournament identities, including zero attendance and all seasons', async () => {
+  let query;
+  const rows = [{id:1,played:0,lastPlayed:null}];
+  assert.equal(await playerAttendance(async parts => {query=parts.join('?');return rows;}), rows);
+  assert.match(query, /FROM players p\s+LEFT JOIN tournament_results r ON r.player_id=p.id/);
+  assert.match(query, /LEFT JOIN tournaments t ON t.id=r.tournament_id AND t.deleted_at IS NULL/);
+  assert.match(query, /count\(DISTINCT t.id\)::int AS played/);
+  assert.match(query, /max\(t.day\)/);
+  assert.doesNotMatch(query, /p.played|p.last_played|reset_at|t.finished|date_trunc/);
 });
